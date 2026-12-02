@@ -1,0 +1,3488 @@
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Faaraon Aarteet - Pyramidiseikkailu</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        html, body {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: #0c0806;
+            font-family: 'Inter', sans-serif;
+            color: #fef3c7;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none;
+        }
+
+        #gameCanvas {
+            display: block;
+            width: 100vw;
+            height: 100vh;
+            background: #0c0806;
+        }
+
+        /* Yläpalkki (HUD) */
+        #hud {
+            position: fixed;
+            top: max(10px, env(safe-area-inset-top));
+            left: max(10px, env(safe-area-inset-left));
+            right: max(10px, env(safe-area-inset-right));
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            pointer-events: none;
+            z-index: 20;
+        }
+
+        .hud-group {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 8px;
+            pointer-events: auto;
+        }
+
+        .hud-pill {
+            background: linear-gradient(145deg, rgba(28, 18, 12, 0.86), rgba(14, 9, 6, 0.92));
+            border: 1.5px solid rgba(251, 191, 36, 0.45);
+            border-radius: 999px;
+            padding: 6px 13px;
+            font-size: 13px;
+            font-weight: 700;
+            color: #fef3c7;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+        }
+
+        .hud-pill.location-pill {
+            font-family: 'Cinzel', serif;
+            color: #fde68a;
+            border-color: rgba(251, 191, 36, 0.7);
+            letter-spacing: 0.4px;
+        }
+
+        .hud-pill.god-badge {
+            border-color: #fde047;
+            background: linear-gradient(135deg, rgba(202, 138, 4, 0.45), rgba(120, 53, 15, 0.85));
+            color: #fef9c3;
+            box-shadow: 0 0 18px rgba(250, 204, 21, 0.45);
+            display: none;
+        }
+
+        .hud-btn {
+            background: linear-gradient(145deg, rgba(45, 29, 17, 0.9), rgba(20, 12, 7, 0.94));
+            border: 1.5px solid rgba(251, 191, 36, 0.55);
+            border-radius: 999px;
+            padding: 6px 13px;
+            font-size: 13px;
+            font-weight: 700;
+            color: #fef3c7;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45);
+            transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease;
+        }
+
+        .hud-btn:hover {
+            border-color: #fde047;
+            background: linear-gradient(145deg, rgba(78, 45, 20, 0.95), rgba(32, 18, 9, 0.95));
+            transform: translateY(-1px);
+        }
+
+        .hud-btn:active {
+            transform: scale(0.95);
+        }
+
+        /* Toimintokehote & PC-vinkit */
+        #interactBanner {
+            position: fixed;
+            bottom: 92px;
+            left: 50%;
+            transform: translateX(-50%) translateY(10px);
+            background: linear-gradient(135deg, rgba(22, 14, 9, 0.92), rgba(45, 26, 12, 0.92));
+            border: 2px solid #fbbf24;
+            color: #fef9c3;
+            padding: 9px 20px;
+            border-radius: 999px;
+            font-size: 14px;
+            font-weight: 700;
+            box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55), 0 0 18px rgba(251, 191, 36, 0.35);
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.16s ease, transform 0.16s ease;
+            z-index: 22;
+            white-space: nowrap;
+            max-width: 92vw;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        #interactBanner.visible {
+            opacity: 1;
+            transform: translateX(-50%) translateY(0);
+        }
+
+        #controlsHint {
+            position: fixed;
+            bottom: 14px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(14, 9, 6, 0.72);
+            border: 1px solid rgba(251, 191, 36, 0.3);
+            padding: 6px 14px;
+            border-radius: 999px;
+            font-size: 12px;
+            color: #d6c2a5;
+            pointer-events: none;
+            z-index: 18;
+            backdrop-filter: blur(6px);
+        }
+
+        /* Ilmoitukset (Toast) */
+        #toastContainer {
+            position: fixed;
+            top: 66px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 8px;
+            z-index: 45;
+            pointer-events: none;
+            width: min(92vw, 520px);
+        }
+
+        .toast {
+            background: linear-gradient(135deg, rgba(30, 19, 11, 0.95), rgba(14, 9, 6, 0.96));
+            border: 1.5px solid #fbbf24;
+            color: #fef3c7;
+            padding: 10px 18px;
+            border-radius: 14px;
+            font-size: 13px;
+            font-weight: 600;
+            text-align: center;
+            box-shadow: 0 10px 28px rgba(0, 0, 0, 0.6);
+            animation: toastIn 0.25s ease forwards;
+        }
+
+        @keyframes toastIn {
+            from { opacity: 0; transform: translateY(-10px) scale(0.96); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+
+        /* Modaali-ikkunat */
+        .modal-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(6, 4, 3, 0.78);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+            z-index: 40;
+        }
+
+        .modal-overlay.open {
+            display: flex;
+        }
+
+        .modal-card {
+            width: min(760px, 96vw);
+            max-height: 88vh;
+            background: linear-gradient(160deg, #1d130c 0%, #100a06 100%);
+            border: 2px solid rgba(251, 191, 36, 0.6);
+            border-radius: 22px;
+            box-shadow: 0 24px 60px rgba(0, 0, 0, 0.78), inset 0 1px 0 rgba(254, 243, 199, 0.2);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .modal-card.compact {
+            width: min(560px, 95vw);
+        }
+
+        .modal-header {
+            padding: 16px 20px;
+            background: linear-gradient(90deg, rgba(180, 83, 9, 0.24), rgba(28, 17, 10, 0.6));
+            border-bottom: 1px solid rgba(251, 191, 36, 0.28);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+
+        .modal-title {
+            font-family: 'Cinzel', serif;
+            font-size: 20px;
+            font-weight: 800;
+            color: #fde68a;
+        }
+
+        .modal-sub {
+            font-size: 12px;
+            color: #d6c2a5;
+            margin-top: 2px;
+        }
+
+        .modal-close {
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            border: 1.5px solid rgba(251, 191, 36, 0.5);
+            background: rgba(30, 18, 10, 0.8);
+            color: #fef3c7;
+            font-size: 18px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        .modal-body-pad {
+            padding: 18px 20px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+
+        .shop-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+            gap: 12px;
+        }
+
+        .shop-item {
+            background: rgba(255, 255, 255, 0.04);
+            border: 1.5px solid rgba(251, 191, 36, 0.28);
+            border-radius: 16px;
+            padding: 14px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            gap: 8px;
+        }
+
+        .shop-item.owned {
+            border-color: rgba(52, 211, 153, 0.5);
+            background: rgba(16, 185, 129, 0.08);
+        }
+
+        .btn-gold {
+            background: linear-gradient(135deg, #f59e0b, #d97706);
+            color: #1c1008;
+            border: none;
+            border-radius: 12px;
+            padding: 9px 14px;
+            font-weight: 800;
+            font-size: 13px;
+            cursor: pointer;
+            transition: transform 0.12s ease, filter 0.15s ease;
+        }
+
+        .btn-gold:hover { filter: brightness(1.1); transform: translateY(-1px); }
+        .btn-gold:active { transform: scale(0.96); }
+        .btn-gold:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
+
+        .btn-teal {
+            background: linear-gradient(135deg, #14b8a6, #0d9488);
+            color: #042f2e;
+            border: none;
+            border-radius: 12px;
+            padding: 9px 14px;
+            font-weight: 800;
+            font-size: 13px;
+            cursor: pointer;
+        }
+
+        .btn-danger {
+            background: linear-gradient(135deg, #ef4444, #b91c1c);
+            color: #fff;
+            border: none;
+            border-radius: 12px;
+            padding: 10px 16px;
+            font-weight: 800;
+            font-size: 13px;
+            cursor: pointer;
+        }
+
+        .btn-ghost {
+            background: rgba(255, 255, 255, 0.08);
+            color: #fef3c7;
+            border: 1.5px solid rgba(251, 191, 36, 0.35);
+            border-radius: 12px;
+            padding: 10px 16px;
+            font-weight: 700;
+            font-size: 13px;
+            cursor: pointer;
+        }
+
+        .secret-input {
+            width: 100%;
+            padding: 11px 14px;
+            border-radius: 12px;
+            border: 1.5px solid rgba(251, 191, 36, 0.55);
+            background: rgba(10, 6, 4, 0.85);
+            color: #fef3c7;
+            font-size: 15px;
+            outline: none;
+        }
+
+        .toggle-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 12px 14px;
+            border-radius: 14px;
+            background: rgba(251, 191, 36, 0.08);
+            border: 1.5px solid rgba(251, 191, 36, 0.35);
+            gap: 10px;
+        }
+
+        /* Mobiilikosketusohjaimet */
+        #touchControls {
+            position: fixed;
+            bottom: max(14px, env(safe-area-inset-bottom));
+            left: max(14px, env(safe-area-inset-left));
+            right: max(14px, env(safe-area-inset-right));
+            display: none;
+            align-items: flex-end;
+            justify-content: space-between;
+            pointer-events: none;
+            z-index: 25;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        body.mobile-mode #touchControls {
+            display: flex !important;
+        }
+
+        body.mobile-mode.ctrl-none #touchControls {
+            display: none !important;
+        }
+
+        body.pc-mode #touchControls,
+        body.pc-mode #mobileQuickBar {
+            display: none !important;
+        }
+
+        body.mobile-mode #controlsHint {
+            display: none !important;
+        }
+
+        #mobileQuickBar {
+            position: fixed;
+            bottom: max(12px, env(safe-area-inset-bottom));
+            left: 50%;
+            transform: translateX(-50%);
+            display: none;
+            gap: 8px;
+            z-index: 26;
+            pointer-events: auto;
+        }
+
+        body.mobile-mode #mobileQuickBar {
+            display: flex;
+        }
+
+        .mobile-quick-pill {
+            background: rgba(18, 12, 8, 0.78);
+            border: 1.5px solid rgba(251, 191, 36, 0.55);
+            color: #fef3c7;
+            font-size: 12px;
+            font-weight: 700;
+            padding: 7px 12px;
+            border-radius: 999px;
+            cursor: pointer;
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+            touch-action: manipulation;
+        }
+
+        .mobile-quick-pill:active {
+            transform: scale(0.94);
+            background: rgba(245, 158, 11, 0.35);
+        }
+
+        /* Helppo liukuva peukalo-ohjaussauva (Joystick) */
+        #joystickZone {
+            width: 144px;
+            height: 144px;
+            border-radius: 50%;
+            background: radial-gradient(circle, rgba(251, 191, 36, 0.16) 0%, rgba(16, 10, 6, 0.68) 75%);
+            border: 2.5px solid rgba(251, 191, 36, 0.65);
+            box-shadow: 0 10px 26px rgba(0, 0, 0, 0.5), inset 0 0 18px rgba(251, 191, 36, 0.18);
+            position: relative;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            pointer-events: auto;
+            touch-action: none;
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+        }
+
+        body.mobile-mode.ctrl-joystick #joystickZone {
+            display: flex;
+        }
+
+        .joy-arrow {
+            position: absolute;
+            color: rgba(254, 243, 199, 0.42);
+            font-size: 13px;
+            pointer-events: none;
+        }
+        .joy-arrow.up { top: 8px; }
+        .joy-arrow.down { bottom: 8px; }
+        .joy-arrow.left { left: 10px; }
+        .joy-arrow.right { right: 10px; }
+
+        #joystickKnob {
+            width: 62px;
+            height: 62px;
+            border-radius: 50%;
+            background: radial-gradient(circle at 35% 35%, #fde047, #d97706 70%, #78350f);
+            border: 2.5px solid #fef9c3;
+            box-shadow: 0 6px 16px rgba(0, 0, 0, 0.55);
+            pointer-events: none;
+            transform: translate(0px, 0px);
+            transition: transform 0.05s linear;
+        }
+
+        /* Isot helpot liukunapit (D-pad) */
+        .touch-dpad {
+            display: none;
+            grid-template-columns: repeat(3, 62px);
+            grid-template-rows: repeat(2, 62px);
+            gap: 8px;
+            pointer-events: auto;
+            touch-action: none;
+            padding: 6px;
+            border-radius: 24px;
+            background: rgba(12, 8, 5, 0.35);
+        }
+
+        body.mobile-mode.ctrl-buttons .touch-dpad {
+            display: grid;
+        }
+
+        .touch-actions {
+            display: flex;
+            align-items: flex-end;
+            gap: 14px;
+            pointer-events: auto;
+        }
+
+        .touch-btn {
+            width: 62px;
+            height: 62px;
+            border-radius: 20px;
+            background: linear-gradient(145deg, rgba(36, 23, 14, 0.86), rgba(16, 10, 6, 0.9));
+            border: 2px solid rgba(251, 191, 36, 0.65);
+            color: #fef3c7;
+            font-size: 24px;
+            font-weight: 800;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 240, 180, 0.22);
+            touch-action: none;
+            transition: transform 0.08s ease, background 0.08s ease;
+        }
+
+        .touch-btn.action-circle {
+            width: 78px;
+            height: 78px;
+            border-radius: 50%;
+            flex-direction: column;
+            font-size: 12px;
+            letter-spacing: 0.4px;
+            gap: 2px;
+        }
+
+        .touch-btn.action-circle .btn-ico {
+            font-size: 24px;
+            line-height: 1;
+        }
+
+        .touch-btn.action-interact {
+            width: 68px;
+            height: 68px;
+            margin-bottom: 18px;
+            border-color: #2dd4bf;
+            color: #5eead4;
+        }
+
+        .touch-btn.action-jump {
+            border-color: #fbbf24;
+            color: #fef08a;
+            background: linear-gradient(145deg, rgba(120, 53, 15, 0.86), rgba(36, 18, 8, 0.92));
+        }
+
+        .touch-btn:active, .touch-btn.pressed {
+            background: rgba(245, 158, 11, 0.52);
+            border-color: #fde047;
+            transform: scale(0.92);
+        }
+
+        /* Vaakataso-optimointi (Landscape) mobiilille */
+        @media (orientation: landscape) and (max-height: 540px) {
+            #hud { padding: 6px 10px !important; gap: 6px !important; }
+            .hud-pill, .hud-btn { padding: 4px 9px !important; font-size: 12px !important; }
+            #touchControls {
+                bottom: max(8px, env(safe-area-inset-bottom));
+                left: max(18px, env(safe-area-inset-left));
+                right: max(18px, env(safe-area-inset-right));
+            }
+            #joystickZone { width: 124px; height: 124px; }
+            #joystickKnob { width: 54px; height: 54px; }
+            .touch-dpad { grid-template-columns: repeat(3, 52px); grid-template-rows: repeat(2, 52px); gap: 6px; }
+            .touch-btn { width: 52px; height: 52px; font-size: 20px; }
+            .touch-btn.action-circle { width: 68px; height: 68px; }
+            .touch-btn.action-interact { width: 60px; height: 60px; margin-bottom: 12px; }
+            #mobileQuickBar { bottom: max(8px, env(safe-area-inset-bottom)); }
+        }
+
+        .device-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 14px;
+        }
+
+        .device-grid.three-col {
+            grid-template-columns: repeat(3, 1fr);
+        }
+
+        @media (max-width: 560px) {
+            .device-grid, .device-grid.three-col {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .device-card-btn {
+            background: linear-gradient(155deg, rgba(251, 191, 36, 0.14), rgba(15, 10, 6, 0.85));
+            border: 2px solid rgba(251, 191, 36, 0.5);
+            border-radius: 18px;
+            padding: 18px 14px;
+            color: #fef3c7;
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 8px;
+            text-align: center;
+            transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+        }
+
+        .device-card-btn:hover {
+            transform: translateY(-3px);
+            border-color: #fde047;
+            box-shadow: 0 12px 28px rgba(251, 191, 36, 0.25);
+        }
+
+        .landscape-opt-row {
+            margin-top: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 12px 14px;
+            border-radius: 14px;
+            background: rgba(45, 212, 191, 0.1);
+            border: 1.5px solid rgba(45, 212, 191, 0.4);
+            color: #ccfbf1;
+            font-size: 13px;
+        }
+    </style>
+</head>
+<body>
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- Yläpalkki (HUD) -->
+    <div id="hud">
+        <div class="hud-group">
+            <div class="hud-pill location-pill" id="hudLocation">🏜️ Egyptin Kylä</div>
+            <div class="hud-pill" id="hudGold">🪙 <span id="goldVal">60</span></div>
+            <div class="hud-pill" id="hudHp">❤️❤️❤️</div>
+            <div class="hud-pill" id="hudBag">🎒 <span id="bagVal">0/5</span></div>
+            <div class="hud-pill god-badge" id="godBadge">⚡ GOD MODE</div>
+        </div>
+        <div class="hud-group">
+            <button class="hud-btn" id="btnLangToggle">🌍 FI</button>
+            <button class="hud-btn" id="btnMusicToggle">🎵 Musiikki: PÄÄLLÄ</button>
+            <button class="hud-btn" id="btnSecretModal">🔐 Salakoodi</button>
+        </div>
+    </div>
+
+    <div id="toastContainer"></div>
+    <div id="interactBanner">Paina [E] toimiaksesi</div>
+    <div id="controlsHint">Liiku: A / D tai Nuolet • Kiipeä / Sokkelo: W / S • Hyppy: Välilyönti • Toiminto: E</div>
+
+    <!-- Alun Kieli- ja PC / Mobiili -valinta -->
+    <div id="deviceModal" class="modal-overlay open">
+        <div class="modal-card compact">
+            <div class="modal-header">
+                <div>
+                    <div class="modal-title" id="deviceModalTitle">🌍 Valitse kieli / Choose Language</div>
+                    <div class="modal-sub" id="deviceModalSub">Valitse pelin kieli • Select your game language</div>
+                </div>
+            </div>
+            <div class="modal-body-pad">
+                <div id="deviceStep0">
+                    <div class="device-grid">
+                        <button class="device-card-btn" id="btnLangFI" style="border-color:#38bdf8;">
+                            <span style="font-size:42px;">🇫🇮</span>
+                            <span style="font-family:'Cinzel',serif; font-size:19px; font-weight:800; color:#fcd34d;">SUOMI</span>
+                            <span style="font-size:12px; color:#d6c2a5;">Pelaa suomeksi</span>
+                        </button>
+                        <button class="device-card-btn" id="btnLangEN" style="border-color:#2dd4bf;">
+                            <span style="font-size:42px;">🇬🇧</span>
+                            <span style="font-family:'Cinzel',serif; font-size:19px; font-weight:800; color:#5eead4;">ENGLISH</span>
+                            <span style="font-size:12px; color:#d6c2a5;">Play in English</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div id="deviceStep1" style="display:none;">
+                    <div class="device-grid">
+                        <button class="device-card-btn" id="btnSelectPC">
+                            <span style="font-size:40px;">💻</span>
+                            <span style="font-family:'Cinzel',serif; font-size:18px; font-weight:800; color:#fcd34d;">PC</span>
+                            <span id="pcCardDesc" style="font-size:12px; color:#d6c2a5;">Näppäimistö (WASD / Nuolet, Välilyönti, E)</span>
+                        </button>
+                        <button class="device-card-btn" id="btnSelectMobile">
+                            <span style="font-size:40px;">📱</span>
+                            <span id="mobileCardTitle" style="font-family:'Cinzel',serif; font-size:18px; font-weight:800; color:#5eead4;">MOBIILI</span>
+                            <span id="mobileCardDesc" style="font-size:12px; color:#d6c2a5;">Helppo kosketusohjaus & vaakatasotuki</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div id="deviceStep2" style="display:none;">
+                    <div class="device-grid three-col">
+                        <button class="device-card-btn" id="btnMobileJoystick" style="border-color:#2dd4bf;">
+                            <span style="font-size:34px;">🕹️</span>
+                            <span id="joyCardTitle" style="font-family:'Cinzel',serif; font-size:15px; font-weight:800; color:#5eead4;">OHJAUSSAUVA</span>
+                            <span id="joyCardDesc" style="font-size:11px; color:#d6c2a5;">Helpoin! Liu'uta peukaloa + isot Hyppy/Toiminto-napit</span>
+                        </button>
+                        <button class="device-card-btn" id="btnMobileButtons" style="border-color:#fbbf24;">
+                            <span style="font-size:34px;">🔘</span>
+                            <span id="btnCardTitle" style="font-family:'Cinzel',serif; font-size:15px; font-weight:800; color:#fcd34d;">ISOT NAPIT</span>
+                            <span id="btnCardDesc" style="font-size:11px; color:#d6c2a5;">Helpot liukuvat nuolinapit + Hyppy & Toiminto</span>
+                        </button>
+                        <button class="device-card-btn" id="btnMobileNoButtons" style="border-color:#94a3b8;">
+                            <span style="font-size:34px;">🚫</span>
+                            <span id="noneCardTitle" style="font-family:'Cinzel',serif; font-size:15px; font-weight:800; color:#e2e8f0;">EI NAPPEJA</span>
+                            <span id="noneCardDesc" style="font-size:11px; color:#d6c2a5;">Puhdas ruutu ilman ohjausnappeja</span>
+                        </button>
+                    </div>
+                    <div class="landscape-opt-row">
+                        <span id="landscapeOptText">🔄 <b>Vaakataso (Landscape):</b> Käännä puhelin vaakaan milloin vain tai avaa koko näyttö!</span>
+                        <button class="btn-teal" id="btnEnableLandscape" style="white-space:nowrap;">🔄 Vaakataso</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Basaari (Kauppa & Aarteiden myynti) -->
+    <div id="shopModal" class="modal-overlay">
+        <div class="modal-card">
+            <div class="modal-header">
+                <div>
+                    <div class="modal-title" id="shopModalTitle">🕌 Kauppias Tariqin Basaari</div>
+                    <div class="modal-sub" id="shopModalSub">Osta avaimia, varusteita ja myy löytämäsi aarteet kultakolikoiksi!</div>
+                </div>
+                <button class="modal-close" data-close="shopModal">✕</button>
+            </div>
+            <div class="modal-body-pad">
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+                    <div style="font-weight:700; color:#fde68a;"><span id="shopBagHeader">🎒 Reppusi aarteet</span> (<span id="shopBagCount">0</span>)</div>
+                    <button class="btn-gold" id="btnSellAll">💰 Myy kaikki aarteet</button>
+                </div>
+                <div id="shopBagList" style="display:flex; flex-wrap:wrap; gap:8px;"></div>
+                <hr style="border:none; border-top:1px solid rgba(251,191,36,0.2);">
+                <div id="shopGearHeader" style="font-weight:700; color:#fde68a;">🔑 Avaimet & Varusteet</div>
+                <div class="shop-grid" id="shopItemsGrid"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Merikartta (Satama) -->
+    <div id="harborModal" class="modal-overlay">
+        <div class="modal-card compact">
+            <div class="modal-header">
+                <div>
+                    <div class="modal-title" id="harborModalTitle">⛵ Faaraon Satama — Merikartta</div>
+                    <div class="modal-sub" id="harborModalSub">Valitse minne purjehdit Niilin suistosta!</div>
+                </div>
+                <button class="modal-close" data-close="harborModal">✕</button>
+            </div>
+            <div class="modal-body-pad" id="harborList"></div>
+        </div>
+    </div>
+
+    <!-- Rakennuspaikka (Talojen rakentaminen kullalla) -->
+    <div id="buildModal" class="modal-overlay">
+        <div class="modal-card">
+            <div class="modal-header">
+                <div>
+                    <div class="modal-title" id="buildModalTitle">🏗️ Egyptin Rakennuspaikka</div>
+                    <div class="modal-sub" id="buildModalSub">Rakenna omia taloja ja linnoja kylään kullalla!</div>
+                </div>
+                <button class="modal-close" data-close="buildModal">✕</button>
+            </div>
+            <div class="modal-body-pad">
+                <div class="shop-grid" id="buildGrid"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Lohikäärmeluolan timanttivalinta -->
+    <div id="diamondModal" class="modal-overlay">
+        <div class="modal-card compact">
+            <div class="modal-header">
+                <div>
+                    <div class="modal-title" id="diamondModalTitle">💎 Säteilevä Lohikäärmetimantti</div>
+                    <div class="modal-sub" id="diamondModalSub">Valtava voima sykkii kristallin sisällä... Mitä teet?</div>
+                </div>
+            </div>
+            <div class="modal-body-pad">
+                <p id="diamondModalDesc" style="font-size:14px; line-height:1.55; color:#f5e6d3;">
+                    Jos <b>rikot timantin</b>, se säteilee sokaisevasti ja synnyttää muinaisen <b>Lohikäärmeen</b>! Sisäänkäynti murenee ja sinun on paettava hyvin vaikean luolaston läpi <b>2. ulko-ovelle</b> avataksesi Egyptin <b>Rakennuspaikan</b>.
+                </p>
+                <div style="display:flex; gap:12px; flex-wrap:wrap; margin-top:6px;">
+                    <button class="btn-danger" id="btnBreakDiamond" style="flex:1;">💥 Riko timantti!</button>
+                    <button class="btn-ghost" id="btnFleeCave" style="flex:1;">🏃 Pakene turvallisesti</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tornin salaiset valinnat / alttarit -->
+    <div id="towerChoiceModal" class="modal-overlay">
+        <div class="modal-card compact">
+            <div class="modal-header">
+                <div>
+                    <div class="modal-title" id="towerChoiceTitle">⚖️ Muinainen Alttari</div>
+                    <div class="modal-sub" id="towerChoiceSub">Tee valintasi viisaasti!</div>
+                </div>
+            </div>
+            <div class="modal-body-pad">
+                <p id="towerChoiceDesc" style="font-size:14px; line-height:1.55; color:#f5e6d3;"></p>
+                <div id="towerChoiceBtns" style="display:flex; gap:10px; flex-wrap:wrap;"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Salakoodi (admin) -->
+    <div id="secretModal" class="modal-overlay">
+        <div class="modal-card compact">
+            <div class="modal-header">
+                <div>
+                    <div class="modal-title" id="secretModalTitle">🔐 Salakoodi — Jumaltila</div>
+                    <div class="modal-sub" id="secretModalSub">Syötä salasana avataksesi God Moden ja äärettömät massit</div>
+                </div>
+                <button class="modal-close" data-close="secretModal">✕</button>
+            </div>
+            <div class="modal-body-pad">
+                <div id="secretLockView" style="display:flex; flex-direction:column; gap:10px;">
+                    <input type="password" id="secretInput" class="secret-input" placeholder="Kirjoita salasana...">
+                    <button class="btn-gold" id="btnCheckSecret">🔓 Avaa valikko</button>
+                </div>
+                <div id="secretUnlockedView" style="display:none; flex-direction:column; gap:12px;">
+                    <div class="toggle-row">
+                        <div>
+                            <div style="font-weight:800; color:#fde047;">🛡️ GOD MODE</div>
+                            <div id="godModeDesc" style="font-size:12px; color:#d6c2a5;">Kuolemattomuus & jumalallinen sädekehä</div>
+                        </div>
+                        <button class="btn-gold" id="btnToggleGod">POIS</button>
+                    </div>
+                    <div class="toggle-row">
+                        <div>
+                            <div id="infMoneyTitle" style="font-weight:800; color:#5eead4;">💰 ÄÄRETTÖMÄT MASSIT</div>
+                            <div id="infMoneyDesc" style="font-size:12px; color:#d6c2a5;">Loputon määrä kultaa (∞ 🪙)</div>
+                        </div>
+                        <button class="btn-teal" id="btnToggleMoney">POIS</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Mobiilikosketusohjaimet -->
+    <div id="touchControls">
+        <div>
+            <div id="joystickZone" aria-label="Ohjaussauva">
+                <span class="joy-arrow up">▲</span>
+                <span class="joy-arrow down">▼</span>
+                <span class="joy-arrow left">◀</span>
+                <span class="joy-arrow right">▶</span>
+                <div id="joystickKnob"></div>
+            </div>
+            <div class="touch-dpad" id="touchDpad">
+                <div></div>
+                <button class="touch-btn" id="btnUp" data-dir="ArrowUp" aria-label="Ylös">▲</button>
+                <div></div>
+                <button class="touch-btn" id="btnLeft" data-dir="ArrowLeft" aria-label="Vasen">◀</button>
+                <button class="touch-btn" id="btnDown" data-dir="ArrowDown" aria-label="Alas">▼</button>
+                <button class="touch-btn" id="btnRight" data-dir="ArrowRight" aria-label="Oikea">▶</button>
+            </div>
+        </div>
+
+        <div class="touch-actions">
+            <button class="touch-btn action-circle action-interact" id="btnInteract" aria-label="Toiminto">
+                <span class="btn-ico">⚡</span>
+                <span id="lblInteractBtn">TOIMINTO</span>
+            </button>
+            <button class="touch-btn action-circle action-jump" id="btnJump" aria-label="Hyppy">
+                <span class="btn-ico">⤒</span>
+                <span id="lblJumpBtn">HYPPY</span>
+            </button>
+        </div>
+    </div>
+
+    <div id="mobileQuickBar">
+        <button class="mobile-quick-pill" id="btnQuickLandscape">🔄 Vaakataso</button>
+        <button class="mobile-quick-pill" id="btnQuickControls">🎮 Napit</button>
+    </div>
+
+    <script>
+    (() => {
+        'use strict';
+
+        // =========================================================================
+        // 1. CANVAS & 4K/HiDPI-SKAALAUS
+        // =========================================================================
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        let viewW = window.innerWidth;
+        let viewH = window.innerHeight;
+        let dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+
+        function resizeCanvas() {
+            viewW = window.innerWidth;
+            viewH = window.innerHeight;
+            dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+            canvas.width = Math.floor(viewW * dpr);
+            canvas.height = Math.floor(viewH * dpr);
+            canvas.style.width = viewW + 'px';
+            canvas.style.height = viewH + 'px';
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        // =========================================================================
+        // 2. PELIN TILA, KIELIJÄRJESTELMÄ (FI / EN) & ASETUKSET
+        // =========================================================================
+        const TREASURE_CATALOG = {
+            scarab:      { name: 'Kultainen Skarabee', nameEn: 'Golden Scarab', value: 45,   color: '#f59e0b', icon: '🪲' },
+            chalice:     { name: 'Faaraon Malja',      nameEn: "Pharaoh's Chalice", value: 90,   color: '#fbbf24', icon: '🏆' },
+            ankh:        { name: 'Safiiri-Ankh',       nameEn: 'Sapphire Ankh', value: 160,  color: '#38bdf8', icon: '☥' },
+            mask:        { name: 'Kultanaamio',        nameEn: 'Golden Mask', value: 280,  color: '#fde047', icon: '🎭' },
+            ruby:        { name: 'Anubiksen Rubiini',  nameEn: 'Ruby of Anubis', value: 420,  color: '#f43f5e', icon: '♦️' },
+            crown:       { name: 'Faaraon Timanttikruunu', nameEn: "Pharaoh's Diamond Crown", value: 750, color: '#67e8f9', icon: '👑' },
+            bullGold:    { name: 'Minoksen Härkäpatsas', nameEn: 'Golden Bull of Minos', value: 260, color: '#fbbf24', icon: '🐂' },
+            megaDiamond: { name: 'Minotauruksen Jättitimantti', nameEn: "Minotaur's Giant Diamond", value: 1000, color: '#38bdf8', icon: '💎' },
+            aztecIdol:   { name: 'Asteekkien Kultapatsas', nameEn: 'Aztec Golden Idol', value: 320, color: '#facc15', icon: '🗿' },
+            quetzalGem:  { name: 'Quetzalcoatlin Smaragdi', nameEn: "Quetzalcoatl's Emerald", value: 1500, color: '#34d399', icon: '💚' },
+            towerRelic:  { name: 'Tornin Muinaisreliikki', nameEn: 'Ancient Tower Relic', value: 450, color: '#c084fc', icon: '🔮' },
+            sunCrown:    { name: 'Ikuisuuden Auringonkruunu', nameEn: 'Eternal Sun Crown', value: 2500, color: '#fde047', icon: '☀️' }
+        };
+
+        const SHOP_ITEMS = [
+            { id: 'bronzeKey',  name: '🔑 Pronssiavain',        nameEn: '🔑 Bronze Key',         desc: 'Avaa Suuren Pyramidin pääoven lukon.', descEn: 'Unlocks the Great Pyramid main gate.', price: 50, type: 'key' },
+            { id: 'silverKey',  name: '🗝️ Hopea-avain',         nameEn: '🗝️ Silver Key',         desc: 'Avaa Pyramidin 2. kerroksen aarreoven.', descEn: 'Unlocks the Pyramid 2nd floor treasure door.', price: 150, type: 'key' },
+            { id: 'goldKey',    name: '👑 Kulta-avain',         nameEn: '👑 Gold Key',           desc: 'Avaa Pyramidin huippukammion Muumion luo.', descEn: 'Unlocks the Pyramid summit chamber to the Mummy.', price: 300, type: 'key' },
+            { id: 'bullKey',    name: '🐂 Härkäavain',          nameEn: '🐂 Bull Key',           desc: 'Avaa merireitin Minoksen saarelle & Minotauruksen labyrinttiin.', descEn: "Unlocks sea route to Minos Island & Minotaur's Labyrinth.", price: 350, type: 'key' },
+            { id: 'serpentKey', name: '🐍 Sulkakäärmeen Avain', nameEn: '🐍 Serpent Key',        desc: 'Avaa merireitin Asteekkien viidakkoon & temppeliin.', descEn: 'Unlocks sea route to the Aztec Jungle & Temple.', price: 500, type: 'key' },
+            { id: 'bigBag',     name: '🎒 Suuri Reppu',         nameEn: '🎒 Large Backpack',     desc: 'Kasvattaa repun koon 5 -> 14 aarteeseen.', descEn: 'Increases bag capacity from 5 to 14 treasures.', price: 140, type: 'upgrade' },
+            { id: 'boots',      name: '🥾 Aavikkosaappaat',     nameEn: '🥾 Desert Boots',       desc: 'Lisää juoksunopeutta ja hyppykorkeutta.', descEn: 'Increases running speed and jump height.', price: 180, type: 'upgrade' },
+            { id: 'amulet',     name: '🛡️ Suoja-amuletti',      nameEn: '🛡️ Protection Amulet',  desc: 'Nostaa maksimielämän 3 -> 5 sydämeen.', descEn: 'Increases max health from 3 to 5 hearts.', price: 220, type: 'upgrade' },
+            { id: 'potion',     name: '🧪 Parannusjuoma',       nameEn: '🧪 Healing Potion',     desc: 'Palauttaa kaikki sydämet täyteen heti.', descEn: 'Restores all hearts to full immediately.', price: 40, type: 'consumable' }
+        ];
+
+        const BUILDINGS = [
+            { id: 'hut',     name: '🏠 Savimaja',           nameEn: '🏠 Mudbrick Hut',    desc: 'Kodikas egyptiläinen savitiilitalo.', descEn: 'Cozy Egyptian mudbrick house.', price: 150, x: 1120, w: 120, h: 95 },
+            { id: 'villa',   name: '🏛️ Kauppiaan Huvila',   nameEn: "🏛️ Merchant's Villa", desc: 'Upea pylväshuvila kattoterassilla.', descEn: 'Grand pillared villa with rooftop terrace.', price: 400, x: 1270, w: 155, h: 125 },
+            { id: 'obelisk', name: '🗼 Kultainen Obeliski', nameEn: '🗼 Golden Obelisk',  desc: 'Hohtava auringon jumalan muistomerkki.', descEn: 'Glowing monument to the sun god.', price: 750, x: 1455, w: 72,  h: 190 },
+            { id: 'palace',  name: '🏰 Faaraon Linna',      nameEn: "🏰 Pharaoh's Palace", desc: 'Valtava kultakupolinen kuninkaallinen palatsi.', descEn: 'Massive golden-domed royal palace.', price: 1500, x: 1555, w: 220, h: 185 }
+        ];
+
+        const state = {
+            lang: 'fi', // 'fi' | 'en'
+            scene: 'village', // village | pyramid | minos | labyrinth | aztec | aztecDungeon | dragonCave | tower
+            gold: 60,
+            hp: 3,
+            maxHp: 3,
+            bag: [],
+            bagCap: 5,
+            owned: {
+                bronzeKey: false,
+                silverKey: false,
+                goldKey: false,
+                bullKey: false,
+                serpentKey: false,
+                bigBag: false,
+                boots: false,
+                amulet: false
+            },
+            pyramidUnlocked: false,
+            pyramidDoors: { silver: false, gold: false },
+            buildSiteUnlocked: false,
+            buildings: {},
+            secretUnlocked: false,
+            godMode: false,
+            infiniteMoney: false,
+            activeModal: 'device',
+            deviceMode: null,
+            mobileControlStyle: 'joystick',
+            time: 0,
+            shake: 0,
+            flash: 0,
+            camX: 0,
+            camY: 0,
+            particles: [],
+            floatTexts: [],
+            player: {
+                x: 420, y: 500, w: 30, h: 48,
+                vx: 0, vy: 0, facing: 1,
+                onGround: false, onLadder: false,
+                invuln: 0, anim: 0
+            },
+            pyramid: null,
+            labyrinth: null,
+            aztecDungeon: null,
+            dragonCave: null,
+            tower: null,
+            towerFloor: 1
+        };
+
+        function L(fi, en) {
+            return state.lang === 'en' ? en : fi;
+        }
+
+        function applyLanguage() {
+            const en = state.lang === 'en';
+            document.documentElement.lang = en ? 'en' : 'fi';
+            document.title = en ? "Pharaoh's Treasures - Pyramid Adventure" : 'Faaraon Aarteet - Pyramidiseikkailu';
+            document.getElementById('btnLangToggle').textContent = en ? '🌍 EN' : '🌍 FI';
+            document.getElementById('btnMusicToggle').textContent = sfx.musicEnabled
+                ? L('🎵 Musiikki: PÄÄLLÄ', '🎵 Music: ON')
+                : L('🔇 Musiikki: POIS', '🔇 Music: OFF');
+            document.getElementById('btnSecretModal').textContent = L('🔐 Salakoodi', '🔐 Secret Code');
+            document.getElementById('controlsHint').textContent = L(
+                'Liiku: A / D tai Nuolet • Kiipeä / Sokkelo: W / S • Hyppy: Välilyönti • Toiminto: E',
+                'Move: A / D or Arrows • Climb / Maze: W / S • Jump: Space • Action: E'
+            );
+
+            // Device modal texts
+            document.getElementById('pcCardDesc').textContent = L('Näppäimistö (WASD / Nuolet, Välilyönti, E)', 'Keyboard (WASD / Arrows, Space, E)');
+            document.getElementById('mobileCardTitle').textContent = L('MOBIILI', 'MOBILE');
+            document.getElementById('mobileCardDesc').textContent = L('Helppo kosketusohjaus & vaakatasotuki', 'Easy touch controls & landscape mode');
+            document.getElementById('joyCardTitle').textContent = L('OHJAUSSAUVA', 'JOYSTICK');
+            document.getElementById('joyCardDesc').textContent = L("Helpoin! Liu'uta peukaloa + isot Hyppy/Toiminto-napit", 'Easiest! Slide thumb + big Jump/Action buttons');
+            document.getElementById('btnCardTitle').textContent = L('ISOT NAPIT', 'BIG BUTTONS');
+            document.getElementById('btnCardDesc').textContent = L('Helpot liukuvat nuolinapit + Hyppy & Toiminto', 'Easy slide arrow buttons + Jump & Action');
+            document.getElementById('noneCardTitle').textContent = L('EI NAPPEJA', 'NO BUTTONS');
+            document.getElementById('noneCardDesc').textContent = L('Puhdas ruutu ilman ohjausnappeja', 'Clean screen without on-screen buttons');
+            document.getElementById('landscapeOptText').innerHTML = L(
+                '🔄 <b>Vaakataso (Landscape):</b> Käännä puhelin vaakaan milloin vain tai avaa koko näyttö!',
+                '🔄 <b>Landscape Mode:</b> Rotate your phone anytime or enter fullscreen!'
+            );
+            document.getElementById('btnEnableLandscape').textContent = L('🔄 Vaakataso', '🔄 Landscape');
+
+            // Shop modal
+            document.getElementById('shopModalTitle').textContent = L('🕌 Kauppias Tariqin Basaari', "🕌 Merchant Tariq's Bazaar");
+            document.getElementById('shopModalSub').textContent = L('Osta avaimia, varusteita ja myy löytämäsi aarteet kultakolikoiksi!', 'Buy keys, gear and sell your treasures for gold coins!');
+            document.getElementById('shopBagHeader').textContent = L('🎒 Reppusi aarteet', '🎒 Your Treasures');
+            document.getElementById('btnSellAll').textContent = L('💰 Myy kaikki aarteet', '💰 Sell All Treasures');
+            document.getElementById('shopGearHeader').textContent = L('🔑 Avaimet & Varusteet', '🔑 Keys & Gear');
+
+            // Harbor modal
+            document.getElementById('harborModalTitle').textContent = L('⛵ Faaraon Satama — Merikartta', "⛵ Pharaoh's Harbor — Sea Map");
+            document.getElementById('harborModalSub').textContent = L('Valitse minne purjehdit Niilin suistosta!', 'Choose your destination from the Nile Delta!');
+
+            // Build modal
+            document.getElementById('buildModalTitle').textContent = L('🏗️ Egyptin Rakennuspaikka', '🏗️ Egyptian Build Site');
+            document.getElementById('buildModalSub').textContent = L('Rakenna omia taloja ja linnoja kylään kullalla!', 'Build houses and palaces in the village with gold!');
+
+            // Diamond modal
+            document.getElementById('diamondModalTitle').textContent = L('💎 Säteilevä Lohikäärmetimantti', '💎 Glowing Dragon Diamond');
+            document.getElementById('diamondModalSub').textContent = L('Valtava voima sykkii kristallin sisällä... Mitä teet?', 'Immense power pulses inside the crystal... What do you do?');
+            document.getElementById('diamondModalDesc').innerHTML = L(
+                'Jos <b>rikot timantin</b>, se säteilee sokaisevasti ja synnyttää muinaisen <b>Lohikäärmeen</b>! Sisäänkäynti murenee ja sinun on paettava hyvin vaikean luolaston läpi <b>2. ulko-ovelle</b> avataksesi Egyptin <b>Rakennuspaikan</b>.',
+                'If you <b>break the diamond</b>, it flashes brightly and awakens an ancient <b>Dragon</b>! The entrance collapses and you must escape through the deadly cave to the <b>2nd exit door</b> to unlock the Egyptian <b>Build Site</b>.'
+            );
+            document.getElementById('btnBreakDiamond').textContent = L('💥 Riko timantti!', '💥 Break the Diamond!');
+            document.getElementById('btnFleeCave').textContent = L('🏃 Pakene turvallisesti', '🏃 Flee Safely');
+
+            // Secret modal
+            document.getElementById('secretModalTitle').textContent = L('🔐 Salakoodi — Jumaltila', '🔐 Secret Code — God Mode');
+            document.getElementById('secretModalSub').textContent = L('Syötä salasana avataksesi God Moden ja äärettömät massit', 'Enter password to unlock God Mode and infinite gold');
+            document.getElementById('secretInput').placeholder = L('Kirjoita salasana...', 'Enter password...');
+            document.getElementById('btnCheckSecret').textContent = L('🔓 Avaa valikko', '🔓 Unlock Menu');
+            document.getElementById('godModeDesc').textContent = L('Kuolemattomuus & jumalallinen sädekehä', 'Immortality & divine aura');
+            document.getElementById('infMoneyTitle').textContent = L('💰 ÄÄRETTÖMÄT MASSIT', '💰 INFINITE GOLD');
+            document.getElementById('infMoneyDesc').textContent = L('Loputon määrä kultaa (∞ 🪙)', 'Unlimited gold coins (∞ 🪙)');
+
+            // Mobile buttons
+            document.getElementById('lblInteractBtn').textContent = L('TOIMINTO', 'ACTION');
+            document.getElementById('lblJumpBtn').textContent = L('HYPPY', 'JUMP');
+            document.getElementById('btnQuickLandscape').textContent = L('🔄 Vaakataso', '🔄 Landscape');
+            document.getElementById('btnQuickControls').textContent = L('🎮 Napit', '🎮 Controls');
+
+            if (state.activeModal === 'shop') renderShop();
+            if (state.activeModal === 'harbor') openHarborModal();
+            if (state.activeModal === 'build') renderBuildGrid();
+            if (state.activeModal === 'secret') renderSecretView();
+            updateHUD();
+        }
+
+        // =========================================================================
+        // 3. WEB AUDIO API -MUSIIKKI- JA ÄÄNIMOOTTORI (JOKA PAIKASSA OMA MUSIIKKI)
+        // =========================================================================
+        class SoundEngine {
+            constructor() {
+                this.ctx = null;
+                this.musicEnabled = true;
+                this.musicGain = null;
+                this.sfxGain = null;
+                this.delayNode = null;
+                this.loopTimer = null;
+                this.step = 0;
+                this.currentTrack = null;
+            }
+
+            init() {
+                if (this.ctx) return;
+                const AC = window.AudioContext || window.webkitAudioContext;
+                if (!AC) return;
+                this.ctx = new AC();
+                this.musicGain = this.ctx.createGain();
+                this.musicGain.gain.value = 0.26;
+                this.musicGain.connect(this.ctx.destination);
+
+                this.sfxGain = this.ctx.createGain();
+                this.sfxGain.gain.value = 0.35;
+                this.sfxGain.connect(this.ctx.destination);
+
+                this.delayNode = this.ctx.createDelay();
+                this.delayNode.delayTime.value = 0.28;
+                const fb = this.ctx.createGain();
+                fb.gain.value = 0.24;
+                this.delayNode.connect(fb);
+                fb.connect(this.delayNode);
+                this.delayNode.connect(this.musicGain);
+            }
+
+            unlockAudio() {
+                this.init();
+                if (this.ctx && this.ctx.state === 'suspended') {
+                    this.ctx.resume().catch(() => {});
+                }
+                if (!this.loopTimer) this.startMusicLoop();
+            }
+
+            setTrack(track) {
+                if (this.currentTrack !== track) {
+                    this.currentTrack = track;
+                    this.step = 0;
+                }
+            }
+
+            playNote(freq, dur, type = 'triangle', vol = 0.14, useDelay = true, filterHz = 2200) {
+                if (!this.ctx || !this.musicEnabled || this.ctx.state !== 'running') return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                const filt = this.ctx.createBiquadFilter();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, now);
+                filt.type = 'lowpass';
+                filt.frequency.setValueAtTime(filterHz, now);
+                gain.gain.setValueAtTime(0.001, now);
+                gain.gain.linearRampToValueAtTime(vol, now + 0.02);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+                osc.connect(filt);
+                filt.connect(gain);
+                gain.connect(this.musicGain);
+                if (useDelay && this.delayNode) gain.connect(this.delayNode);
+                osc.start(now);
+                osc.stop(now + dur + 0.03);
+            }
+
+            playDrum(kind = 'doum', vol = 0.22) {
+                if (!this.ctx || !this.musicEnabled || this.ctx.state !== 'running') return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sine';
+                if (kind === 'doum') {
+                    osc.frequency.setValueAtTime(125, now);
+                    osc.frequency.exponentialRampToValueAtTime(42, now + 0.14);
+                    gain.gain.setValueAtTime(vol, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+                } else {
+                    osc.frequency.setValueAtTime(420, now);
+                    osc.frequency.exponentialRampToValueAtTime(160, now + 0.06);
+                    gain.gain.setValueAtTime(vol * 0.7, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+                }
+                osc.connect(gain);
+                gain.connect(this.musicGain);
+                osc.start(now);
+                osc.stop(now + 0.18);
+            }
+
+            startMusicLoop() {
+                if (this.loopTimer) clearTimeout(this.loopTimer);
+                const tick = () => {
+                    const tr = this.currentTrack || 'village';
+                    const s = this.step % 16;
+                    let interval = 230;
+
+                    if (this.ctx && this.musicEnabled && this.ctx.state === 'running') {
+                        if (tr === 'village') {
+                            // Egyptiläinen Hijaz (D, Eb, F#, G, A, Bb, C, D)
+                            const scale = [293.66, 311.13, 369.99, 392.00, 440.00, 466.16, 523.25, 587.33];
+                            const pat = [0, 2, 4, 3, 2, 1, 0, -1, 4, 5, 4, 2, 3, 2, 1, 0];
+                            interval = 260;
+                            if (s === 0 || s === 8) this.playNote(146.83, 1.4, 'sine', 0.11, false, 600);
+                            if (pat[s] >= 0) this.playNote(scale[pat[s]], 0.34, 'triangle', 0.12, true, 1800);
+                            if (s % 4 === 0) this.playDrum('doum', 0.16);
+                            if (s % 4 === 2) this.playDrum('tek', 0.11);
+                        } else if (tr === 'pyramid') {
+                            // Synkkä hautakammio / Muumio
+                            const intense = state.pyramid && state.player.y < 260;
+                            const scale = [220.00, 233.08, 277.18, 293.66, 329.63, 349.23, 440.00];
+                            const pat = [0, -1, 1, 2, 0, -1, 4, 3, 2, 1, 0, 2, 5, 4, 2, 1];
+                            interval = intense ? 145 : 240;
+                            if (s % 4 === 0) this.playNote(110, 0.55, 'sawtooth', 0.08, false, 420);
+                            if (pat[s] >= 0) this.playNote(scale[pat[s]], 0.28, intense ? 'sawtooth' : 'triangle', 0.1, true, 1400);
+                            if (s % 2 === 0 && intense) this.playDrum('doum', 0.22);
+                            else if (s % 4 === 0) this.playDrum('doum', 0.14);
+                        } else if (tr === 'minos') {
+                            // Kreikkalainen Bouzouki & Egeanmeri
+                            const scale = [329.63, 349.23, 415.30, 440.00, 493.88, 523.25, 659.25];
+                            const pat = [0, 2, 3, 4, 3, 2, 0, 2, 4, 5, 4, 3, 2, 1, 0, -1];
+                            interval = 210;
+                            if (s % 4 === 0) this.playNote(164.81, 0.7, 'triangle', 0.11, false, 900);
+                            if (pat[s] >= 0) this.playNote(scale[pat[s]], 0.22, 'sawtooth', 0.08, true, 2400);
+                            if (s % 4 === 0) this.playDrum('doum', 0.14);
+                            if (s % 4 === 2) this.playDrum('tek', 0.12);
+                        } else if (tr === 'labyrinth') {
+                            // Kaunis & nopea kreikkalainen Syrtaki/Bouzouki-pomomusiikki
+                            const enraged = state.labyrinth && state.labyrinth.chaseActive;
+                            const scale = [329.63, 349.23, 415.30, 440.00, 493.88, 523.25, 622.25, 659.25];
+                            const pat = [0, 3, 4, 6, 7, 6, 4, 3, 2, 4, 5, 4, 3, 2, 1, 0];
+                            interval = enraged ? 105 : 132;
+                            if (s === 0 || s === 8) {
+                                this.playNote(164.81, 0.9, 'triangle', 0.09, true, 900);
+                                this.playNote(246.94, 0.9, 'triangle', 0.07, true, 1100);
+                            }
+                            this.playNote(scale[pat[s]], 0.18, enraged ? 'sawtooth' : 'triangle', 0.11, true, 2800);
+                            if (s % 2 === 0) this.playNote(scale[0] * 0.5, 0.14, 'sawtooth', 0.11, false, 500);
+                            if (s % 4 === 0 || (enraged && s % 2 === 0)) this.playDrum('doum', 0.22);
+                            if (s % 4 === 2) this.playDrum('tek', 0.15);
+                        } else if (tr === 'aztec') {
+                            // Asteekkien viidakko: Pan-huilu & marimba
+                            const scale = [261.63, 293.66, 349.23, 392.00, 440.00, 523.25];
+                            const pat = [0, 2, 3, 5, 3, 2, 1, 0, 3, 4, 5, 4, 3, 2, 0, -1];
+                            interval = 235;
+                            if (pat[s] >= 0) this.playNote(scale[pat[s]], 0.3, 'sine', 0.14, true, 1800);
+                            if (s % 2 === 0) this.playNote(scale[pat[s] >= 0 ? pat[s] : 0] * 0.5, 0.12, 'triangle', 0.09, false, 1200);
+                            if (s % 4 === 0) this.playDrum('doum', 0.18);
+                            if (s % 4 === 3) this.playDrum('tek', 0.13);
+                        } else if (tr === 'aztecDungeon') {
+                            // Asteekkien temppeli & Quetzalcoatl-jahti
+                            const chase = state.aztecDungeon && state.aztecDungeon.chaseActive;
+                            const scale = [293.66, 349.23, 392.00, 440.00, 523.25, 587.33, 698.46];
+                            const pat = [0, 3, 4, 5, 6, 5, 4, 2, 1, 3, 5, 4, 3, 2, 1, 0];
+                            interval = chase ? 98 : 195;
+                            this.playNote(scale[pat[s]], 0.16, chase ? 'sawtooth' : 'triangle', 0.11, true, 2600);
+                            if (s % 2 === 0) this.playDrum('doum', chase ? 0.26 : 0.16);
+                            if (s % 2 === 1 && chase) this.playDrum('tek', 0.16);
+                        } else if (tr === 'dragonCave') {
+                            // Lohikäärmeluola & hypernopea pako
+                            const chase = state.dragonCave && state.dragonCave.chaseActive;
+                            const scale = [196.00, 207.65, 246.94, 293.66, 311.13, 392.00, 415.30];
+                            const pat = [0, 1, 3, 4, 5, 6, 5, 3, 4, 3, 1, 0, 3, 5, 6, 5];
+                            interval = chase ? 92 : 290;
+                            if (chase) {
+                                this.playNote(scale[pat[s]] * 1.5, 0.15, 'sawtooth', 0.12, true, 3000);
+                                this.playNote(98, 0.12, 'sawtooth', 0.14, false, 450);
+                                this.playDrum(s % 2 === 0 ? 'doum' : 'tek', 0.25);
+                            } else {
+                                if (s % 4 === 0) this.playNote(scale[pat[s]], 0.7, 'sine', 0.12, true, 1400);
+                            }
+                        } else if (tr === 'tower') {
+                            // 10-tasoinen Ikuisuuden Torni
+                            const isBoss = state.towerFloor === 4 || state.towerFloor === 7 || state.towerFloor === 10;
+                            const scale = [261.63, 277.18, 329.63, 349.23, 392.00, 415.30, 523.25];
+                            const pat = [0, 2, 4, 6, 5, 4, 2, 1, 0, 4, 5, 6, 4, 3, 2, 0];
+                            interval = isBoss ? 115 : 190;
+                            this.playNote(scale[pat[s]], 0.22, isBoss ? 'sawtooth' : 'triangle', 0.11, true, 2400);
+                            if (s % 4 === 0 || (isBoss && s % 2 === 0)) this.playDrum('doum', 0.2);
+                        }
+                    }
+
+                    this.step++;
+                    this.loopTimer = setTimeout(tick, interval);
+                };
+                tick();
+            }
+
+            sfx(name) {
+                if (!this.ctx || this.ctx.state !== 'running') return;
+                const now = this.ctx.currentTime;
+                const tone = (f1, f2, dur, type = 'sine', vol = 0.28) => {
+                    const o = this.ctx.createOscillator();
+                    const g = this.ctx.createGain();
+                    o.type = type;
+                    o.frequency.setValueAtTime(f1, now);
+                    o.frequency.exponentialRampToValueAtTime(f2, now + dur);
+                    g.gain.setValueAtTime(vol, now);
+                    g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+                    o.connect(g);
+                    g.connect(this.sfxGain);
+                    o.start(now);
+                    o.stop(now + dur + 0.02);
+                };
+                if (name === 'coin') { tone(880, 1320, 0.16, 'triangle', 0.25); }
+                else if (name === 'jump') { tone(240, 520, 0.13, 'sine', 0.2); }
+                else if (name === 'hurt') { tone(190, 65, 0.25, 'sawtooth', 0.32); }
+                else if (name === 'unlock') { tone(523, 1046, 0.32, 'triangle', 0.3); }
+                else if (name === 'roar') { tone(140, 48, 0.65, 'sawtooth', 0.38); }
+                else if (name === 'victory') { tone(523, 1046, 0.45, 'triangle', 0.3); }
+            }
+        }
+        const sfx = new SoundEngine();
+
+        // =========================================================================
+        // 4. APUFUNKTIOT: TOAST, PARTIKKELIT, TÖRMÄYS, HUD
+        // =========================================================================
+        function showToast(msg) {
+            const box = document.getElementById('toastContainer');
+            const el = document.createElement('div');
+            el.className = 'toast';
+            el.textContent = msg;
+            box.appendChild(el);
+            setTimeout(() => {
+                el.style.opacity = '0';
+                el.style.transition = 'opacity 0.25s';
+                setTimeout(() => el.remove(), 260);
+            }, 3200);
+        }
+
+        function spawnParticles(x, y, color, count = 14, speed = 180) {
+            for (let i = 0; i < count; i++) {
+                const a = Math.random() * Math.PI * 2;
+                const sp = (0.3 + Math.random() * 0.7) * speed;
+                state.particles.push({
+                    x, y,
+                    vx: Math.cos(a) * sp,
+                    vy: Math.sin(a) * sp - 40,
+                    life: 0.4 + Math.random() * 0.5,
+                    maxLife: 0.9,
+                    color,
+                    size: 2 + Math.random() * 4
+                });
+            }
+        }
+
+        function addFloatText(x, y, text, color = '#fde047') {
+            state.floatTexts.push({ x, y, text, color, life: 1.2 });
+        }
+
+        function rectOverlap(a, b) {
+            return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+        }
+
+        function updateHUD() {
+            const locNames = {
+                village: L('🏜️ Egyptin Kylä', '🏜️ Egyptian Village'),
+                pyramid: L('🔺 Suuri Pyramidi', '🔺 Great Pyramid'),
+                minos: L('🏛️ Minoksen Saari', '🏛️ Minos Island'),
+                labyrinth: L('🐂 Minotauruksen Labyrintti', "🐂 Minotaur's Labyrinth"),
+                aztec: L('🌴 Asteekkien Viidakko', '🌴 Aztec Jungle'),
+                aztecDungeon: L('🐍 Asteekkien Temppeli', '🐍 Aztec Temple'),
+                dragonCave: L('🐉 Salainen Lohikäärmeluola', '🐉 Secret Dragon Cave'),
+                tower: L(`🗼 Ikuisuuden Torni (${state.towerFloor}/10)`, `🗼 Tower of Eternity (${state.towerFloor}/10)`)
+            };
+            document.getElementById('hudLocation').textContent = locNames[state.scene] || L('Seikkailu', 'Adventure');
+            document.getElementById('goldVal').textContent = state.infiniteMoney ? '∞' : state.gold;
+            document.getElementById('hudHp').textContent = state.godMode ? '💛∞' : ('❤️'.repeat(Math.max(0, state.hp)) + '🖤'.repeat(Math.max(0, state.maxHp - state.hp)));
+            document.getElementById('bagVal').textContent = `${state.bag.length}/${state.bagCap}`;
+            document.getElementById('godBadge').style.display = state.godMode ? 'flex' : 'none';
+        }
+
+        function canAfford(price) {
+            return state.infiniteMoney || state.gold >= price;
+        }
+
+        function spendGold(price) {
+            if (!state.infiniteMoney) state.gold -= price;
+            updateHUD();
+        }
+
+        function collectTreasure(t) {
+            if (state.bag.length >= state.bagCap) {
+                showToast(L('🎒 Reppusi on täynnä! Myy aarteita basaarissa tai osta Suuri Reppu.', '🎒 Your bag is full! Sell treasures at the bazaar or buy the Large Backpack.'));
+                return false;
+            }
+            const info = TREASURE_CATALOG[t.kind] || TREASURE_CATALOG.scarab;
+            const tName = L(info.name, info.nameEn);
+            state.bag.push({ kind: t.kind, name: info.name, nameEn: info.nameEn, value: info.value, icon: info.icon });
+            t.collected = true;
+            sfx.sfx('coin');
+            spawnParticles(t.x + 14, t.y + 14, info.color, 18, 190);
+            addFloatText(t.x, t.y - 10, `+${info.icon} ${tName} (${info.value}🪙)`, '#fde047');
+            updateHUD();
+            return true;
+        }
+
+        function damagePlayer(amount = 1, sourceText = 'Ansa') {
+            if (state.godMode || state.player.invuln > 0) return;
+            state.hp -= amount;
+            state.player.invuln = 1.3;
+            state.shake = 12;
+            sfx.sfx('hurt');
+            spawnParticles(state.player.x + 15, state.player.y + 24, '#ef4444', 18, 220);
+            addFloatText(state.player.x, state.player.y - 12, `-${amount} ❤️`, '#f87171');
+            updateHUD();
+
+            if (state.hp <= 0) {
+                state.hp = state.maxHp;
+                const lost = Math.min(state.bag.length, 2);
+                if (lost > 0) state.bag.splice(-lost);
+                showToast(L(`💀 ${sourceText} kukisti sinut! Heräsit Egyptin kylässä.`, `💀 Defeated by ${sourceText}! You woke up in the Egyptian Village.`));
+                enterScene('village', 420, 500);
+            }
+        }
+
+        // =========================================================================
+        // 5. TASOJEN RAKENTAJAT
+        // =========================================================================
+        function buildPyramidLevel() {
+            // 4 kerrosta, jokaisessa lattiassa on TODELLINEN kulkuaukko tikkaiden kohdalla!
+            const W = 1320, H = 960;
+            const solids = [
+                // Ulkoseinät ja katto
+                { x: 0, y: 0, w: 40, h: H },
+                { x: W - 40, y: 0, w: 40, h: H },
+                { x: 0, y: 0, w: W, h: 36 },
+                // Kerros 1 lattia (pohja)
+                { x: 0, y: 900, w: W, h: 60 },
+                // Kerros 2 lattia (aukko tikkaalle x: 960..1040)
+                { x: 40, y: 690, w: 920, h: 28 },
+                { x: 1040, y: 690, w: 240, h: 28 },
+                // Kerros 3 lattia (aukko tikkaalle x: 240..320)
+                { x: 40, y: 480, w: 200, h: 28 },
+                { x: 320, y: 480, w: 960, h: 28 },
+                // Kerros 4 lattia (aukko tikkaalle x: 980..1060)
+                { x: 40, y: 270, w: 940, h: 28 },
+                { x: 1060, y: 270, w: 220, h: 28 },
+                // Hyppytasoja
+                { x: 440, y: 815, w: 120, h: 18 },
+                { x: 640, y: 605, w: 110, h: 18 },
+                { x: 520, y: 395, w: 120, h: 18 }
+            ];
+            const ladders = [
+                { x: 974, y: 678, w: 52, h: 226 },
+                { x: 254, y: 468, w: 52, h: 226 },
+                { x: 994, y: 258, w: 52, h: 226 }
+            ];
+            const spikes = [
+                { x: 350, y: 882, w: 70, h: 18 },
+                { x: 700, y: 882, w: 70, h: 18 },
+                { x: 480, y: 672, w: 70, h: 18 },
+                { x: 760, y: 462, w: 70, h: 18 }
+            ];
+            const pendulums = [
+                { cx: 590, cy: 718, len: 135, angle: 0, speed: 2.3 },
+                { cx: 690, cy: 508, len: 135, angle: 1.2, speed: 2.7 }
+            ];
+            const doors = [
+                { id: 'silver', x: 400, y: 580, w: 28, h: 110, key: 'silverKey', name: 'Hopea-avain', nameEn: 'Silver Key' },
+                { id: 'gold',   x: 840, y: 160, w: 28, h: 110, key: 'goldKey',   name: 'Kulta-avain', nameEn: 'Gold Key' }
+            ];
+            const treasures = [
+                { x: 485, y: 780, kind: 'scarab', collected: false },
+                { x: 840, y: 860, kind: 'chalice', collected: false },
+                { x: 160, y: 650, kind: 'ankh', collected: false },
+                { x: 680, y: 565, kind: 'mask', collected: false },
+                { x: 890, y: 440, kind: 'ruby', collected: false },
+                { x: 170, y: 230, kind: 'crown', collected: false }
+            ];
+            const mummy = {
+                x: 420, y: 206, w: 38, h: 64, dir: 1,
+                minX: 250, maxX: 780, speed: 105,
+                shootTimer: 1.8, orbs: []
+            };
+            return { W, H, solids, ladders, spikes, pendulums, doors, treasures, mummy, exit: { x: 80, y: 810, w: 58, h: 90 } };
+        }
+
+        function buildLabyrinthLevel() {
+            // PAC-MAN-TYYLINEN YLHÄÄLTÄ PÄIN KUVATTU MINOTAURUKSEN LABYRINTTI
+            const TILE = 54;
+            const layout = [
+                '1111111111111111111',
+                '1000001000001000001',
+                '1011101011101011101',
+                '1000000000000000001',
+                '1011011101011101101',
+                '2000010000000100001',
+                '1011010110110101101',
+                '1000000100010000001',
+                '1011101110111011101',
+                '1000000000000000001',
+                '1111111111111111111'
+            ];
+            const rows = layout.length;
+            const cols = layout[0].length;
+            const treasures = [
+                { x: 1.5 * TILE, y: 1.5 * TILE, kind: 'bullGold', collected: false },
+                { x: 17.5 * TILE, y: 1.5 * TILE, kind: 'chalice', collected: false },
+                { x: 9.5 * TILE, y: 1.5 * TILE, kind: 'ankh', collected: false },
+                { x: 1.5 * TILE, y: 9.5 * TILE, kind: 'mask', collected: false },
+                { x: 17.5 * TILE, y: 9.5 * TILE, kind: 'bullGold', collected: false },
+                { x: 9.5 * TILE, y: 7.5 * TILE, kind: 'megaDiamond', isMega: true, collected: false }
+            ];
+            return {
+                TILE, layout, rows, cols,
+                W: cols * TILE, H: rows * TILE,
+                treasures,
+                chaseActive: false,
+                fallingRocks: [],
+                rockTimer: 0,
+                minotaur: { x: 17.5 * TILE, y: 5.5 * TILE, r: 19, speed: 122, targetX: 17.5 * TILE, targetY: 5.5 * TILE }
+            };
+        }
+
+        function buildAztecDungeon() {
+            // SIVULTA KUVATTU (EI PAC-MAN) — Quetzalcoatl ilmestyy vasta kun otat smaragdin!
+            const W = 2800, H = 720, groundY = 600;
+            const solids = [
+                { x: 0, y: 0, w: 36, h: H },
+                { x: W - 36, y: 0, w: 36, h: H },
+                { x: 0, y: 0, w: W, h: 40 },
+                // Lattia laavakuoppineen
+                { x: 0, y: groundY, w: 560, h: 120 },
+                { x: 700, y: groundY, w: 520, h: 120 },
+                { x: 1360, y: groundY, w: 540, h: 120 },
+                { x: 2040, y: groundY, w: 760, h: 120 },
+                // Hyppykivet
+                { x: 580, y: 535, w: 100, h: 22 },
+                { x: 1240, y: 525, w: 100, h: 22 },
+                { x: 1920, y: 530, w: 100, h: 22 },
+                { x: 920, y: 475, w: 150, h: 22 },
+                { x: 1600, y: 470, w: 150, h: 22 }
+            ];
+            const lava = [
+                { x: 560, y: groundY + 26, w: 140, h: 94 },
+                { x: 1220, y: groundY + 26, w: 140, h: 94 },
+                { x: 1900, y: groundY + 26, w: 140, h: 94 }
+            ];
+            const spikes = [
+                { x: 840, y: groundY - 18, w: 58, h: 18 },
+                { x: 1520, y: groundY - 18, w: 58, h: 18 },
+                { x: 2240, y: groundY - 18, w: 58, h: 18 }
+            ];
+            const treasures = [
+                { x: 970, y: 430, kind: 'aztecIdol', collected: false },
+                { x: 1650, y: 425, kind: 'ruby', collected: false },
+                { x: 2560, y: groundY - 56, kind: 'quetzalGem', isBossGem: true, collected: false }
+            ];
+            const quetzal = {
+                active: false,
+                x: 2740, y: 460,
+                speed: 225,
+                segments: []
+            };
+            for (let i = 0; i < 16; i++) quetzal.segments.push({ x: 2740 + i * 24, y: 460 });
+            return {
+                W, H, groundY, solids, lava, spikes, treasures, quetzal,
+                chaseActive: false, fallingRocks: [], rockTimer: 0,
+                exit: { x: 64, y: groundY - 104, w: 66, h: 104 }
+            };
+        }
+
+        function buildDragonCave() {
+            const W = 2600, H = 700, groundY = 580;
+            const solids = [
+                { x: 0, y: 0, w: 36, h: H },
+                { x: W - 36, y: 0, w: 36, h: H },
+                { x: 0, y: 0, w: W, h: 36 },
+                { x: 0, y: groundY, w: 680, h: 120 },
+                { x: 820, y: groundY, w: 460, h: 120 },
+                { x: 1420, y: groundY, w: 460, h: 120 },
+                { x: 2020, y: groundY, w: 580, h: 120 },
+                { x: 700, y: 515, w: 100, h: 20 },
+                { x: 1300, y: 510, w: 100, h: 20 },
+                { x: 1900, y: 515, w: 100, h: 20 }
+            ];
+            const lava = [
+                { x: 680, y: groundY + 24, w: 140, h: 96 },
+                { x: 1280, y: groundY + 24, w: 140, h: 96 },
+                { x: 1880, y: groundY + 24, w: 140, h: 96 }
+            ];
+            const spikes = [
+                { x: 960, y: groundY - 18, w: 60, h: 18 },
+                { x: 1580, y: groundY - 18, w: 60, h: 18 }
+            ];
+            return {
+                W, H, groundY, solids, lava, spikes,
+                diamondBroken: false,
+                entranceCollapsed: false,
+                chaseActive: false,
+                diamond: { x: 450, y: groundY - 78, w: 54, h: 78 },
+                exit2: { x: 2440, y: groundY - 110, w: 72, h: 110 },
+                dragon: { active: false, x: 160, y: 390, speed: 235, fireTimer: 1.4, fireballs: [] },
+                fallingRocks: [], rockTimer: 0
+            };
+        }
+
+        function buildTowerFloor(floorNum) {
+            const W = 1260, H = 680, groundY = 560;
+            const solids = [
+                { x: 0, y: 0, w: 36, h: H },
+                { x: W - 36, y: 0, w: 36, h: H },
+                { x: 0, y: 0, w: W, h: 36 },
+                { x: 0, y: groundY, w: W, h: 120 },
+                { x: 260, y: 455, w: 180, h: 20 },
+                { x: 560, y: 385, w: 190, h: 20 },
+                { x: 860, y: 455, w: 180, h: 20 }
+            ];
+            const spikes = floorNum >= 2 ? [
+                { x: 470, y: groundY - 18, w: 64, h: 18 },
+                { x: 760, y: groundY - 18, w: 64, h: 18 }
+            ] : [];
+
+            const isSecret = floorNum === 2 || floorNum === 5 || floorNum === 8;
+            const isChoice = floorNum === 3 || floorNum === 6 || floorNum === 9;
+            const isBoss = floorNum === 4 || floorNum === 7 || floorNum === 10;
+
+            const treasures = [];
+            if (!isBoss) {
+                treasures.push({ x: 635, y: 340, kind: floorNum >= 6 ? 'towerRelic' : 'ankh', collected: false });
+            } else {
+                treasures.push({ x: 635, y: 335, kind: floorNum === 10 ? 'sunCrown' : 'towerRelic', collected: false });
+            }
+
+            let boss = null;
+            if (isBoss) {
+                const names = {
+                    4: L('Skorpionikuningas', 'Scorpion King'),
+                    7: L('Anubiksen Varjo', 'Shadow of Anubis'),
+                    10: L("Ra'n Kultainen Titaani", 'Golden Titan of Ra')
+                };
+                boss = {
+                    name: names[floorNum],
+                    x: 780, y: groundY - 76, w: 54, h: 76,
+                    dir: -1, speed: 120 + floorNum * 9,
+                    shootTimer: 1.5, orbs: []
+                };
+            }
+
+            return {
+                floorNum, W, H, groundY, solids, spikes, treasures,
+                secretChest: isSecret ? { x: 110, y: groundY - 44, w: 46, h: 44, opened: false } : null,
+                altar: isChoice ? { x: 615, y: groundY - 68, w: 56, h: 68, used: false } : null,
+                boss,
+                nextDoor: floorNum < 10 ? { x: 1120, y: groundY - 102, w: 64, h: 102 } : null,
+                exitDoor: { x: 62, y: groundY - 102, w: 58, h: 102 }
+            };
+        }
+
+        // =========================================================================
+        // 6. KOHTAUKSEN VAIHTO
+        // =========================================================================
+        function enterScene(sceneName, px, py) {
+            state.scene = sceneName;
+            state.player.vx = 0;
+            state.player.vy = 0;
+            state.player.onLadder = false;
+            state.player.onGround = false;
+
+            if (sceneName === 'village') {
+                state.player.x = px ?? 420;
+                state.player.y = py ?? 500;
+                sfx.setTrack('village');
+            } else if (sceneName === 'pyramid') {
+                state.pyramid = buildPyramidLevel();
+                state.player.x = 120;
+                state.player.y = 840;
+                sfx.setTrack('pyramid');
+            } else if (sceneName === 'minos') {
+                state.player.x = 220;
+                state.player.y = 500;
+                sfx.setTrack('minos');
+            } else if (sceneName === 'labyrinth') {
+                state.labyrinth = buildLabyrinthLevel();
+                state.player.x = 1.5 * state.labyrinth.TILE - 14;
+                state.player.y = 5.5 * state.labyrinth.TILE - 14;
+                sfx.setTrack('labyrinth');
+                showToast(L('🐂 Ryöstä aarteet ja 1000 🪙 Jättitimantti! Pakene vasemmalta ULOS-portilta!', '🐂 Loot the treasures and the 1000 🪙 Giant Diamond! Escape via the left EXIT gate!'));
+            } else if (sceneName === 'aztec') {
+                state.player.x = 200;
+                state.player.y = 500;
+                sfx.setTrack('aztec');
+            } else if (sceneName === 'aztecDungeon') {
+                state.aztecDungeon = buildAztecDungeon();
+                state.player.x = 110;
+                state.player.y = 530;
+                sfx.setTrack('aztecDungeon');
+            } else if (sceneName === 'dragonCave') {
+                state.dragonCave = buildDragonCave();
+                state.player.x = 120;
+                state.player.y = 515;
+                sfx.setTrack('dragonCave');
+            } else if (sceneName === 'tower') {
+                state.tower = buildTowerFloor(state.towerFloor);
+                state.player.x = 140;
+                state.player.y = 500;
+                sfx.setTrack('tower');
+                showToast(L(`🗼 Ikuisuuden Torni — Taso ${state.towerFloor} / 10`, `🗼 Tower of Eternity — Floor ${state.towerFloor} / 10`));
+            }
+            updateHUD();
+        }
+
+        // =========================================================================
+        // 7. OHJAUS (PC + HELPPO MOBIILIOHJAUS + VAAKATASO)
+        // =========================================================================
+        const keys = {};
+        function clearAllKeys() {
+            for (const k in keys) keys[k] = false;
+        }
+
+        window.addEventListener('keydown', (e) => {
+            sfx.unlockAudio();
+            if (state.activeModal) {
+                if (e.code === 'Escape' && state.activeModal !== 'device') closeAllModals();
+                return;
+            }
+            keys[e.code] = true;
+            if (e.code === 'KeyE' || e.code === 'Enter') handleInteract();
+            if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
+                if (state.scene !== 'labyrinth') tryJump();
+            }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            keys[e.code] = false;
+        });
+        window.addEventListener('blur', clearAllKeys);
+
+        function tryJump() {
+            if (state.player.onGround && !state.player.onLadder) {
+                state.player.vy = state.owned.boots ? -610 : -540;
+                state.player.onGround = false;
+                sfx.sfx('jump');
+            }
+        }
+
+        function bindTouchBtn(id, code, onPress) {
+            const el = document.getElementById(id);
+            if (!el) return;
+            const start = (e) => {
+                e.preventDefault();
+                sfx.unlockAudio();
+                if (code) keys[code] = true;
+                el.classList.add('pressed');
+                if (onPress) onPress();
+            };
+            const end = (e) => {
+                e.preventDefault();
+                if (code) keys[code] = false;
+                el.classList.remove('pressed');
+            };
+            el.addEventListener('touchstart', start, { passive: false });
+            el.addEventListener('touchend', end, { passive: false });
+            el.addEventListener('touchcancel', end, { passive: false });
+            el.addEventListener('mousedown', start);
+            el.addEventListener('mouseup', end);
+            el.addEventListener('mouseleave', end);
+        }
+
+        bindTouchBtn('btnJump', null, () => { if (!state.activeModal && state.scene !== 'labyrinth') tryJump(); });
+        bindTouchBtn('btnInteract', null, () => { if (!state.activeModal) handleInteract(); });
+
+        // Helppo peukalo-ohjaussauva (Virtual Joystick)
+        (function setupVirtualJoystick() {
+            const zone = document.getElementById('joystickZone');
+            const knob = document.getElementById('joystickKnob');
+            if (!zone || !knob) return;
+            let activeTouchId = null;
+            let mouseActive = false;
+
+            function setStick(clientX, clientY) {
+                const rect = zone.getBoundingClientRect();
+                const cx = rect.left + rect.width / 2;
+                const cy = rect.top + rect.height / 2;
+                const maxR = rect.width * 0.36;
+                let dx = clientX - cx, dy = clientY - cy;
+                const dist = Math.hypot(dx, dy);
+                if (dist > maxR) { dx = (dx / dist) * maxR; dy = (dy / dist) * maxR; }
+                knob.style.transform = `translate(${dx}px, ${dy}px)`;
+                keys['ArrowLeft'] = dx < -12;
+                keys['ArrowRight'] = dx > 12;
+                keys['ArrowUp'] = dy < -20;
+                keys['ArrowDown'] = dy > 20;
+            }
+
+            function resetStick() {
+                activeTouchId = null; mouseActive = false;
+                knob.style.transform = 'translate(0px, 0px)';
+                keys['ArrowLeft'] = keys['ArrowRight'] = keys['ArrowUp'] = keys['ArrowDown'] = false;
+            }
+
+            zone.addEventListener('touchstart', (e) => {
+                e.preventDefault(); sfx.unlockAudio();
+                if (activeTouchId !== null) return;
+                activeTouchId = e.changedTouches[0].identifier;
+                setStick(e.changedTouches[0].clientX, e.changedTouches[0].clientY);
+            }, { passive: false });
+
+            zone.addEventListener('touchmove', (e) => {
+                e.preventDefault();
+                for (const t of e.changedTouches) {
+                    if (t.identifier === activeTouchId) { setStick(t.clientX, t.clientY); break; }
+                }
+            }, { passive: false });
+
+            const onEnd = (e) => {
+                for (const t of e.changedTouches) {
+                    if (t.identifier === activeTouchId) { e.preventDefault(); resetStick(); break; }
+                }
+            };
+            zone.addEventListener('touchend', onEnd, { passive: false });
+            zone.addEventListener('touchcancel', onEnd, { passive: false });
+            zone.addEventListener('mousedown', (e) => { e.preventDefault(); sfx.unlockAudio(); mouseActive = true; setStick(e.clientX, e.clientY); });
+            window.addEventListener('mousemove', (e) => { if (mouseActive) setStick(e.clientX, e.clientY); });
+            window.addEventListener('mouseup', () => { if (mouseActive) resetStick(); });
+        })();
+
+        // Helppo liukuva D-pad
+        (function setupSlideDpad() {
+            const dpad = document.getElementById('touchDpad');
+            if (!dpad) return;
+            let dpadTouchId = null;
+            const dirs = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'];
+            const btnMap = {
+                ArrowLeft: document.getElementById('btnLeft'),
+                ArrowRight: document.getElementById('btnRight'),
+                ArrowUp: document.getElementById('btnUp'),
+                ArrowDown: document.getElementById('btnDown')
+            };
+
+            function clearDpad() {
+                dpadTouchId = null;
+                for (const d of dirs) { keys[d] = false; if (btnMap[d]) btnMap[d].classList.remove('pressed'); }
+            }
+
+            function updateDpad(x, y) {
+                const hit = document.elementFromPoint(x, y);
+                const dir = hit && hit.dataset ? hit.dataset.dir : null;
+                for (const d of dirs) { keys[d] = false; if (btnMap[d]) btnMap[d].classList.remove('pressed'); }
+                if (dir) { keys[dir] = true; btnMap[dir].classList.add('pressed'); }
+            }
+
+            dpad.addEventListener('touchstart', (e) => {
+                e.preventDefault(); sfx.unlockAudio();
+                if (dpadTouchId !== null) return;
+                dpadTouchId = e.changedTouches[0].identifier;
+                updateDpad(e.changedTouches[0].clientX, e.changedTouches[0].clientY);
+            }, { passive: false });
+            dpad.addEventListener('touchmove', (e) => {
+                e.preventDefault();
+                for (const t of e.changedTouches) {
+                    if (t.identifier === dpadTouchId) { updateDpad(t.clientX, t.clientY); break; }
+                }
+            }, { passive: false });
+            const end = (e) => {
+                for (const t of e.changedTouches) {
+                    if (t.identifier === dpadTouchId) { e.preventDefault(); clearDpad(); break; }
+                }
+            };
+            dpad.addEventListener('touchend', end, { passive: false });
+            dpad.addEventListener('touchcancel', end, { passive: false });
+
+            // Hiirituki D-padille
+            for (const d of dirs) bindTouchBtn(btnMap[d].id, d);
+        })();
+
+        // =========================================================================
+        // 8. MODAALIT (LAITE, BASAARI, SATAMA, RAKENNUS, SALAKOODI, TIMANTTI, TORNI)
+        // =========================================================================
+        function closeAllModals() {
+            document.querySelectorAll('.modal-overlay').forEach(m => m.classList.remove('open'));
+            state.activeModal = null;
+            clearAllKeys();
+        }
+
+        document.querySelectorAll('.modal-close').forEach(btn => {
+            btn.addEventListener('click', closeAllModals);
+        });
+
+        async function requestLandscapeMode() {
+            try {
+                const el = document.documentElement;
+                if (!document.fullscreenElement && el.requestFullscreen) await el.requestFullscreen();
+                else if (!document.webkitFullscreenElement && el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+            } catch (_) {}
+            try {
+                if (screen.orientation && screen.orientation.lock) {
+                    await screen.orientation.lock('landscape');
+                    showToast(L('🔄 Vaakataso lukittu!', '🔄 Landscape locked!'));
+                    return;
+                }
+            } catch (_) {}
+            showToast(L('🔄 Käännä puhelin vaakatasoon — peli mukautuu heti!', '🔄 Rotate your phone to landscape — the game adapts automatically!'));
+        }
+
+        function openDeviceSelectionStep() {
+            document.getElementById('deviceStep0').style.display = 'none';
+            document.getElementById('deviceStep1').style.display = 'block';
+            document.getElementById('deviceStep2').style.display = 'none';
+            document.getElementById('deviceModalTitle').textContent = L('🎮 Valitse laite', '🎮 Choose Device');
+            document.getElementById('deviceModalSub').textContent = L(
+                'Oletko PC- vai mobiilipelaaja? Säädämme ohjauksen sinulle sopivaksi!',
+                'Are you playing on PC or Mobile? We will set up the best controls for you!'
+            );
+        }
+
+        function openMobileButtonsQuestion() {
+            document.getElementById('deviceStep0').style.display = 'none';
+            document.getElementById('deviceStep1').style.display = 'none';
+            document.getElementById('deviceStep2').style.display = 'block';
+            document.getElementById('deviceModalTitle').textContent = L('📱 Haluatko ohjausnapit?', '📱 Do you want control buttons?');
+            document.getElementById('deviceModalSub').textContent = L('Valitse helpoin mobiiliohjaus tai piilota napit!', 'Pick the easiest mobile controls or hide buttons!');
+            document.getElementById('deviceModal').classList.add('open');
+            state.activeModal = 'device';
+        }
+
+        function applyMobileControlStyle(style) {
+            sfx.unlockAudio();
+            state.deviceMode = 'mobile';
+            state.mobileControlStyle = style;
+            document.body.classList.remove('pc-mode', 'mobile-mode', 'ctrl-joystick', 'ctrl-buttons', 'ctrl-none');
+            document.body.classList.add('mobile-mode', `ctrl-${style}`);
+            closeAllModals();
+            showToast(
+                style === 'joystick' ? L('🕹️ Helppo Ohjaussauva aktivoitu!', '🕹️ Easy Joystick activated!')
+                : style === 'buttons' ? L('🔘 Isot liukunapit aktivoitu!', '🔘 Big slide buttons activated!')
+                : L('🚫 Napit piilotettu.', '🚫 Buttons hidden.')
+            );
+        }
+
+        document.getElementById('btnLangFI').addEventListener('click', () => {
+            sfx.unlockAudio();
+            state.lang = 'fi';
+            applyLanguage();
+            openDeviceSelectionStep();
+        });
+        document.getElementById('btnLangEN').addEventListener('click', () => {
+            sfx.unlockAudio();
+            state.lang = 'en';
+            applyLanguage();
+            openDeviceSelectionStep();
+        });
+        document.getElementById('btnLangToggle').addEventListener('click', () => {
+            sfx.unlockAudio();
+            state.lang = state.lang === 'fi' ? 'en' : 'fi';
+            applyLanguage();
+            showToast(state.lang === 'en' ? '🇬🇧 Language switched to English!' : '🇫🇮 Kieli vaihdettu suomeksi!');
+        });
+
+        document.getElementById('btnSelectPC').addEventListener('click', () => {
+            sfx.unlockAudio();
+            state.deviceMode = 'pc';
+            document.body.classList.remove('mobile-mode');
+            document.body.classList.add('pc-mode');
+            closeAllModals();
+            showToast(L('💻 PC-ohjaus aktivoitu! Tervetuloa Egyptin kylään!', '💻 PC controls activated! Welcome to the Egyptian Village!'));
+        });
+        document.getElementById('btnSelectMobile').addEventListener('click', () => { sfx.unlockAudio(); openMobileButtonsQuestion(); });
+        document.getElementById('btnMobileJoystick').addEventListener('click', () => applyMobileControlStyle('joystick'));
+        document.getElementById('btnMobileButtons').addEventListener('click', () => applyMobileControlStyle('buttons'));
+        document.getElementById('btnMobileNoButtons').addEventListener('click', () => applyMobileControlStyle('none'));
+        document.getElementById('btnEnableLandscape').addEventListener('click', requestLandscapeMode);
+        document.getElementById('btnQuickLandscape').addEventListener('click', requestLandscapeMode);
+        document.getElementById('btnQuickControls').addEventListener('click', () => { clearAllKeys(); openMobileButtonsQuestion(); });
+
+        window.addEventListener('orientationchange', () => {
+            clearAllKeys();
+            setTimeout(resizeCanvas, 180);
+        });
+
+        // Musiikkinappi
+        document.getElementById('btnMusicToggle').addEventListener('click', () => {
+            sfx.unlockAudio();
+            sfx.musicEnabled = !sfx.musicEnabled;
+            document.getElementById('btnMusicToggle').textContent = sfx.musicEnabled
+                ? L('🎵 Musiikki: PÄÄLLÄ', '🎵 Music: ON')
+                : L('🔇 Musiikki: POIS', '🔇 Music: OFF');
+        });
+
+        // Salakoodi (admin)
+        document.getElementById('btnSecretModal').addEventListener('click', () => {
+            sfx.unlockAudio();
+            clearAllKeys();
+            document.getElementById('secretModal').classList.add('open');
+            state.activeModal = 'secret';
+            renderSecretView();
+        });
+
+        function renderSecretView() {
+            document.getElementById('secretLockView').style.display = state.secretUnlocked ? 'none' : 'flex';
+            document.getElementById('secretUnlockedView').style.display = state.secretUnlocked ? 'flex' : 'none';
+            document.getElementById('btnToggleGod').textContent = state.godMode ? L('PÄÄLLÄ ✓', 'ON ✓') : L('POIS', 'OFF');
+            document.getElementById('btnToggleMoney').textContent = state.infiniteMoney ? L('PÄÄLLÄ ✓', 'ON ✓') : L('POIS', 'OFF');
+        }
+
+        document.getElementById('btnCheckSecret').addEventListener('click', () => {
+            const val = document.getElementById('secretInput').value.trim().toLowerCase();
+            if (val === 'admin') {
+                state.secretUnlocked = true;
+                sfx.sfx('victory');
+                showToast(L('🔓 Salakoodi hyväksytty! Jumaltila avattu!', '🔓 Secret code accepted! God Mode unlocked!'));
+                renderSecretView();
+            } else {
+                sfx.sfx('hurt');
+                showToast(L('❌ Väärä salasana!', '❌ Wrong password!'));
+            }
+        });
+
+        document.getElementById('btnToggleGod').addEventListener('click', () => {
+            state.godMode = !state.godMode;
+            if (state.godMode) state.hp = state.maxHp;
+            updateHUD();
+            renderSecretView();
+        });
+
+        document.getElementById('btnToggleMoney').addEventListener('click', () => {
+            state.infiniteMoney = !state.infiniteMoney;
+            updateHUD();
+            renderSecretView();
+        });
+
+        // Basaari
+        function openShopModal() {
+            clearAllKeys();
+            state.activeModal = 'shop';
+            document.getElementById('shopModal').classList.add('open');
+            renderShop();
+        }
+
+        function renderShop() {
+            document.getElementById('shopBagCount').textContent = `${state.bag.length}/${state.bagCap}`;
+            const bagEl = document.getElementById('shopBagList');
+            bagEl.innerHTML = '';
+            if (state.bag.length === 0) {
+                bagEl.innerHTML = `<span style="font-size:13px; color:#a8947a;">${L('Reppusi on tyhjä. Tutki pyramidia, labyrinttia, temppeliä tai tornia!', 'Your bag is empty. Explore the pyramid, labyrinth, temple or tower!')}</span>`;
+            } else {
+                state.bag.forEach((item, idx) => {
+                    const b = document.createElement('button');
+                    b.className = 'btn-ghost';
+                    b.style.padding = '6px 12px';
+                    b.textContent = `${item.icon} ${L(item.name, item.nameEn || item.name)} (+${item.value}🪙)`;
+                    b.onclick = () => {
+                        state.gold += item.value;
+                        state.bag.splice(idx, 1);
+                        sfx.sfx('coin');
+                        updateHUD();
+                        renderShop();
+                    };
+                    bagEl.appendChild(b);
+                });
+            }
+
+            const grid = document.getElementById('shopItemsGrid');
+            grid.innerHTML = '';
+            SHOP_ITEMS.forEach(item => {
+                const owned = item.type !== 'consumable' && state.owned[item.id];
+                const itemName = L(item.name, item.nameEn);
+                const itemDesc = L(item.desc, item.descEn);
+                const card = document.createElement('div');
+                card.className = 'shop-item' + (owned ? ' owned' : '');
+                card.innerHTML = `
+                    <div>
+                        <div style="font-weight:800; color:#fde68a; font-size:14px;">${itemName}</div>
+                        <div style="font-size:12px; color:#d6c2a5; margin-top:4px;">${itemDesc}</div>
+                    </div>
+                `;
+                const btn = document.createElement('button');
+                btn.className = 'btn-gold';
+                if (owned) {
+                    btn.textContent = L('✓ Omistettu', '✓ Owned');
+                    btn.disabled = true;
+                } else {
+                    btn.textContent = L(`Osta (${item.price} 🪙)`, `Buy (${item.price} 🪙)`);
+                    btn.disabled = !canAfford(item.price);
+                    btn.onclick = () => {
+                        if (!canAfford(item.price)) return;
+                        spendGold(item.price);
+                        sfx.sfx('unlock');
+                        if (item.type === 'consumable') {
+                            state.hp = state.maxHp;
+                            showToast(L('🧪 Sydämet palautettu täyteen!', '🧪 Hearts restored to full!'));
+                        } else {
+                            state.owned[item.id] = true;
+                            if (item.id === 'bigBag') state.bagCap = 14;
+                            if (item.id === 'amulet') { state.maxHp = 5; state.hp = 5; }
+                            showToast(L(`✨ Ostit: ${itemName}!`, `✨ Purchased: ${itemName}!`));
+                        }
+                        updateHUD();
+                        renderShop();
+                    };
+                }
+                card.appendChild(btn);
+                grid.appendChild(card);
+            });
+        }
+
+        document.getElementById('btnSellAll').addEventListener('click', () => {
+            if (state.bag.length === 0) return;
+            const total = state.bag.reduce((s, i) => s + i.value, 0);
+            state.gold += total;
+            state.bag = [];
+            sfx.sfx('coin');
+            spawnParticles(state.player.x + 15, state.player.y, '#fde047', 28, 240);
+            showToast(L(`💰 Myit kaikki aarteet ja sait +${total} kultaa!`, `💰 Sold all treasures for +${total} gold!`));
+            updateHUD();
+            renderShop();
+        });
+
+        // Satama
+        function openHarborModal() {
+            clearAllKeys();
+            state.activeModal = 'harbor';
+            document.getElementById('harborModal').classList.add('open');
+            const list = document.getElementById('harborList');
+            list.innerHTML = '';
+
+            const dests = [
+                {
+                    id: 'village',
+                    name: L('🏜️ Egyptin Kylä', '🏜️ Egyptian Village'),
+                    desc: L('Kotikylä, basaari, pyramidi, torni ja rakennuspaikka.', 'Home village, bazaar, pyramid, tower and build site.'),
+                    unlocked: true
+                },
+                {
+                    id: 'minos',
+                    name: L('🏛️ Minoksen Saari', '🏛️ Minos Island'),
+                    desc: L('Kreikkalainen saari ja Pac-Man-tyylinen Minotauruksen labyrintti.', "Greek island and Pac-Man style Minotaur's Labyrinth."),
+                    unlocked: state.owned.bullKey,
+                    req: L('Vaatii Härkäavaimen basaarista (350 🪙)', 'Requires Bull Key from Bazaar (350 🪙)')
+                },
+                {
+                    id: 'aztec',
+                    name: L('🌴 Asteekkien Viidakko', '🌴 Aztec Jungle'),
+                    desc: L('Quetzalcoatlin temppeli & salainen Lohikäärmeluola.', "Quetzalcoatl's Temple & Secret Dragon Cave."),
+                    unlocked: state.owned.serpentKey,
+                    req: L('Vaatii Sulkakäärmeen Avaimen basaarista (500 🪙)', 'Requires Serpent Key from Bazaar (500 🪙)')
+                }
+            ];
+
+            dests.forEach(d => {
+                const row = document.createElement('div');
+                row.className = 'toggle-row';
+                row.innerHTML = `
+                    <div>
+                        <div style="font-weight:800; color:#fde68a;">${d.name}</div>
+                        <div style="font-size:12px; color:#d6c2a5;">${d.unlocked ? d.desc : d.req}</div>
+                    </div>
+                `;
+                const btn = document.createElement('button');
+                btn.className = d.unlocked ? 'btn-teal' : 'btn-ghost';
+                btn.textContent = state.scene === d.id ? L('Olet täällä', 'You are here') : (d.unlocked ? L('⛵ Purjehdi', '⛵ Sail') : L('🔒 Lukittu', '🔒 Locked'));
+                btn.disabled = !d.unlocked || state.scene === d.id;
+                btn.onclick = () => { closeAllModals(); enterScene(d.id); };
+                row.appendChild(btn);
+                list.appendChild(row);
+            });
+        }
+
+        // Rakennuspaikka
+        function openBuildModal() {
+            clearAllKeys();
+            state.activeModal = 'build';
+            document.getElementById('buildModal').classList.add('open');
+            renderBuildGrid();
+        }
+
+        function renderBuildGrid() {
+            const grid = document.getElementById('buildGrid');
+            grid.innerHTML = '';
+            BUILDINGS.forEach(b => {
+                const built = !!state.buildings[b.id];
+                const bName = L(b.name, b.nameEn);
+                const bDesc = L(b.desc, b.descEn);
+                const card = document.createElement('div');
+                card.className = 'shop-item' + (built ? ' owned' : '');
+                card.innerHTML = `
+                    <div>
+                        <div style="font-weight:800; color:#fde68a;">${bName}</div>
+                        <div style="font-size:12px; color:#d6c2a5; margin-top:4px;">${bDesc}</div>
+                    </div>
+                `;
+                const btn = document.createElement('button');
+                btn.className = 'btn-gold';
+                if (built) {
+                    btn.textContent = L('✓ Rakennettu', '✓ Built');
+                    btn.disabled = true;
+                } else {
+                    btn.textContent = L(`Rakenna (${b.price} 🪙)`, `Build (${b.price} 🪙)`);
+                    btn.disabled = !canAfford(b.price);
+                    btn.onclick = () => {
+                        if (!canAfford(b.price)) return;
+                        spendGold(b.price);
+                        state.buildings[b.id] = true;
+                        sfx.sfx('victory');
+                        showToast(L(`🏗️ Rakensit: ${bName}!`, `🏗️ Built: ${bName}!`));
+                        renderBuildGrid();
+                    };
+                }
+                card.appendChild(btn);
+                grid.appendChild(card);
+            });
+        }
+
+        // Lohikäärmetimantti
+        document.getElementById('btnFleeCave').addEventListener('click', () => {
+            closeAllModals();
+            showToast(L('🏃 Pakenit turvallisesti pois salaisesta luolasta!', '🏃 You fled safely out of the secret cave!'));
+            enterScene('aztec', 960, 500);
+        });
+
+        document.getElementById('btnBreakDiamond').addEventListener('click', () => {
+            closeAllModals();
+            const dc = state.dragonCave;
+            if (!dc) return;
+            dc.diamondBroken = true;
+            dc.entranceCollapsed = true;
+            dc.chaseActive = true;
+            dc.dragon.active = true;
+            state.flash = 1.0;
+            state.shake = 22;
+            sfx.sfx('roar');
+            spawnParticles(dc.diamond.x + 25, dc.diamond.y + 30, '#38bdf8', 45, 320);
+            showToast(L('🐉 TIMANTTI RIKOTTU! Sisäänkäynti mureni — PAKENE OIKEALLE 2. ULKO-OVELLE!', '🐉 DIAMOND BROKEN! Entrance collapsed — RUN RIGHT TO THE 2ND EXIT DOOR!'));
+        });
+
+        // Tornin alttarivalinnat
+        function openTowerAltar(floorNum) {
+            clearAllKeys();
+            state.activeModal = 'towerChoice';
+            document.getElementById('towerChoiceModal').classList.add('open');
+            const title = document.getElementById('towerChoiceTitle');
+            const sub = document.getElementById('towerChoiceSub');
+            const desc = document.getElementById('towerChoiceDesc');
+            const btns = document.getElementById('towerChoiceBtns');
+            sub.textContent = L('Tee valintasi viisaasti!', 'Choose wisely!');
+            btns.innerHTML = '';
+
+            const addChoice = (label, cls, fn) => {
+                const b = document.createElement('button');
+                b.className = cls;
+                b.textContent = label;
+                b.onclick = () => {
+                    if (state.tower && state.tower.altar) state.tower.altar.used = true;
+                    fn();
+                    updateHUD();
+                    closeAllModals();
+                };
+                btns.appendChild(b);
+            };
+
+            if (floorNum === 3) {
+                title.textContent = L('⚖️ Anubiksen Alttari', '⚖️ Altar of Anubis');
+                desc.textContent = L('Uhraatko 1 sydämen saadaksesi 350 kultaa vai otatko täyden parannuksen?', 'Sacrifice 1 heart for 350 gold, or receive full healing?');
+                addChoice(L('💰 Uhraa 1 ❤️ -> +350 🪙', '💰 Sacrifice 1 ❤️ -> +350 🪙'), 'btn-gold', () => {
+                    if (!state.godMode && state.hp > 1) state.hp--;
+                    state.gold += 350;
+                    sfx.sfx('coin');
+                    showToast(L('⚖️ Anubis palkitsi sinut +350 kullalla!', '⚖️ Anubis rewarded you with +350 gold!'));
+                });
+                addChoice(L('❤️ Paranna täyteen', '❤️ Full Heal'), 'btn-teal', () => {
+                    state.hp = state.maxHp;
+                    sfx.sfx('unlock');
+                    showToast(L('❤️ Anubis paransi sydämesi!', '❤️ Anubis healed your hearts!'));
+                });
+            } else if (floorNum === 6) {
+                title.textContent = L('🦁 Sfinksin Arvoitus', '🦁 Riddle of the Sphinx');
+                desc.textContent = L('Mikä kulkee aamulla neljällä jalalla, päivällä kahdella ja illalla kolmella?', 'What walks on four legs in the morning, two at noon, and three in the evening?');
+                addChoice(L('🧑 Ihminen', '🧑 Human'), 'btn-gold', () => {
+                    state.gold += 500;
+                    sfx.sfx('victory');
+                    showToast(L('🦁 Oikein! Sfinksi antoi +500 kultaa!', '🦁 Correct! The Sphinx granted +500 gold!'));
+                });
+                addChoice(L('🐪 Kameli', '🐪 Camel'), 'btn-ghost', () => {
+                    damagePlayer(1, L('Sfinksin kirous', 'Sphinx Curse'));
+                    showToast(L('🦁 Väärin! Sfinksi rankaisi sinua.', '🦁 Wrong! The Sphinx punished you.'));
+                });
+            } else {
+                title.textContent = L('☀️ Auringon Valinta', '☀️ Blessing of the Sun');
+                desc.textContent = L("Valmistaudu 10. tason Ra'n Kultaiseen Titaaniin!", 'Prepare for the 10th floor Golden Titan of Ra!');
+                addChoice(L('🛡️ Täysi terveys + 400 🪙', '🛡️ Full Health + 400 🪙'), 'btn-gold', () => {
+                    state.hp = state.maxHp;
+                    state.gold += 400;
+                    sfx.sfx('victory');
+                    showToast(L('☀️ Auringon siunaus vastaanotettu!', '☀️ Blessing of the Sun received!'));
+                });
+            }
+        }
+
+        // =========================================================================
+        // 9. VUOROVAIKUTUS ([E] / TOIMINTO)
+        // =========================================================================
+        function getCurrentInteractable() {
+            const p = state.player;
+            const px = p.x + p.w / 2;
+
+            if (state.scene === 'village') {
+                if (Math.abs(px - 150) < 85) return { label: L('⛵ [E] Avaa Sataman Merikartta', '⛵ [E] Open Harbor Sea Map'), action: openHarborModal };
+                if (Math.abs(px - 560) < 90) return { label: L('🕌 [E] Avaa Kauppias Tariqin Basaari', "🕌 [E] Open Merchant Tariq's Bazaar"), action: openShopModal };
+                if (Math.abs(px - 1350) < 260) {
+                    if (state.buildSiteUnlocked) return { label: L('🏗️ [E] Avaa Rakennuspaikka', '🏗️ [E] Open Build Site'), action: openBuildModal };
+                    return {
+                        label: L('🔒 Rakennuspaikka (Avaa Lohikäärmeluolan 2. ulko-ovesta)', '🔒 Build Site (Unlock via Dragon Cave 2nd Exit)'),
+                        action: () => showToast(L('🔒 Etsi salainen ovi Asteekkien viidakosta ja pakene lohikäärmeeltä!', '🔒 Find the secret door in the Aztec Jungle and escape the dragon!'))
+                    };
+                }
+                if (Math.abs(px - 2080) < 110) {
+                    if (!state.pyramidUnlocked) {
+                        return {
+                            label: state.owned.bronzeKey
+                                ? L('🔑 [E] Avaa Pyramidin Lukko Pronssiavaimella', '🔑 [E] Unlock Pyramid with Bronze Key')
+                                : L('🔒 Pyramidin Lukko (Osta Pronssiavain basaarista 50 🪙)', '🔒 Pyramid Lock (Buy Bronze Key at Bazaar 50 🪙)'),
+                            action: () => {
+                                if (state.owned.bronzeKey) {
+                                    state.pyramidUnlocked = true;
+                                    sfx.sfx('unlock');
+                                    spawnParticles(2080, 500, '#fde047', 32, 240);
+                                    showToast(L('🔓 Suuren Pyramidin lukko aukesi! Paina [E] astuaksesi sisään!', '🔓 Great Pyramid unlocked! Press [E] to enter!'));
+                                } else {
+                                    showToast(L('🔒 Tarvitset Pronssiavaimen basaarista (50 🪙)!', '🔒 You need the Bronze Key from the Bazaar (50 🪙)!'));
+                                }
+                            }
+                        };
+                    }
+                    return { label: L('🔺 [E] Astu Suureen Pyramidiin', '🔺 [E] Enter the Great Pyramid'), action: () => enterScene('pyramid') };
+                }
+                if (Math.abs(px - 2660) < 100) {
+                    return {
+                        label: L('🗼 [E] Astu 10-tasoiseen Ikuisuuden Torniin', '🗼 [E] Enter 10-Floor Tower of Eternity'),
+                        action: () => { state.towerFloor = 1; enterScene('tower'); }
+                    };
+                }
+            } else if (state.scene === 'pyramid') {
+                const pyr = state.pyramid;
+                if (rectOverlap(p, pyr.exit)) return { label: L('🏜️ [E] Palaa Egyptin kylään', '🏜️ [E] Return to Egyptian Village'), action: () => enterScene('village', 2080, 500) };
+                for (const d of pyr.doors) {
+                    if (!state.pyramidDoors[d.id] && Math.abs((p.x + 15) - (d.x + 14)) < 55 && Math.abs((p.y + 24) - (d.y + 55)) < 65) {
+                        const dName = L(d.name, d.nameEn);
+                        return {
+                            label: state.owned[d.key] ? L(`🔑 [E] Avaa ovi (${dName})`, `🔑 [E] Unlock door (${dName})`) : L(`🔒 Tarvitset: ${dName}`, `🔒 Requires: ${dName}`),
+                            action: () => {
+                                if (state.owned[d.key]) {
+                                    state.pyramidDoors[d.id] = true;
+                                    sfx.sfx('unlock');
+                                    showToast(L(`🔓 Ovi avattu (${dName})!`, `🔓 Door unlocked (${dName})!`));
+                                } else {
+                                    showToast(L(`🔒 Osta ${dName} Egyptin basaarista!`, `🔒 Buy ${dName} from the Egyptian Bazaar!`));
+                                }
+                            }
+                        };
+                    }
+                }
+            } else if (state.scene === 'minos') {
+                if (Math.abs(px - 140) < 85) return { label: L('⛵ [E] Purjehdi Merikartalta', '⛵ [E] Open Sea Map'), action: openHarborModal };
+                if (Math.abs(px - 960) < 100) return { label: L('🐂 [E] Astu Minotauruksen Labyrinttiin', "🐂 [E] Enter Minotaur's Labyrinth"), action: () => enterScene('labyrinth') };
+            } else if (state.scene === 'aztec') {
+                if (Math.abs(px - 140) < 85) return { label: L('⛵ [E] Purjehdi Merikartalta', '⛵ [E] Open Sea Map'), action: openHarborModal };
+                if (Math.abs(px - 960) < 75) return { label: L('🔮 [E] Astu Salaisesta Ovesta sisään', '🔮 [E] Enter the Secret Door'), action: () => enterScene('dragonCave') };
+                if (Math.abs(px - 1420) < 110) return { label: L('🐍 [E] Astu Asteekkien Temppeliin', '🐍 [E] Enter the Aztec Temple'), action: () => enterScene('aztecDungeon') };
+            } else if (state.scene === 'aztecDungeon') {
+                if (rectOverlap(p, state.aztecDungeon.exit)) {
+                    return {
+                        label: L('🌴 [E] Pakene ulos Asteekkien viidakkoon', '🌴 [E] Escape to Aztec Jungle'),
+                        action: () => {
+                            if (state.aztecDungeon.chaseActive) { sfx.sfx('victory'); showToast(L('🎉 Pakenit Quetzalcoatlilta smaragdin kera!', '🎉 You escaped Quetzalcoatl with the Emerald!')); }
+                            enterScene('aztec', 1420, 500);
+                        }
+                    };
+                }
+            } else if (state.scene === 'dragonCave') {
+                const dc = state.dragonCave;
+                if (!dc.diamondBroken && Math.abs((p.x + 15) - (dc.diamond.x + 27)) < 70) {
+                    return {
+                        label: L('💎 [E] Tutki Säteilevää Timanttia', '💎 [E] Inspect Glowing Diamond'),
+                        action: () => {
+                            clearAllKeys();
+                            state.activeModal = 'diamond';
+                            document.getElementById('diamondModal').classList.add('open');
+                        }
+                    };
+                }
+                if (!dc.entranceCollapsed && p.x < 140) {
+                    return { label: L('🌴 [E] Poistu takaisin viidakkoon', '🌴 [E] Exit back to jungle'), action: () => enterScene('aztec', 960, 500) };
+                }
+                if (rectOverlap(p, dc.exit2)) {
+                    return {
+                        label: L('🚪 [E] Pakene 2. Ulko-ovesta!', '🚪 [E] Escape via 2nd Exit Door!'),
+                        action: () => {
+                            state.buildSiteUnlocked = true;
+                            sfx.sfx('victory');
+                            showToast(L('🎉 SELVISIT LOHIKÄÄRMEELTÄ! Egyptin kylän RAKENNUSPAIKKA on nyt auki!', '🎉 YOU ESCAPED THE DRAGON! The Egyptian BUILD SITE is now unlocked!'));
+                            enterScene('village', 1350, 500);
+                        }
+                    };
+                }
+            } else if (state.scene === 'tower') {
+                const tw = state.tower;
+                if (rectOverlap(p, tw.exitDoor)) return { label: L('🏜️ [E] Poistu tornista Egyptin kylään', '🏜️ [E] Exit Tower to Village'), action: () => enterScene('village', 2660, 500) };
+                if (tw.secretChest && !tw.secretChest.opened && rectOverlap(p, tw.secretChest)) {
+                    return {
+                        label: L('🗝️ [E] Avaa Salainen Arkku', '🗝️ [E] Open Secret Chest'),
+                        action: () => {
+                            tw.secretChest.opened = true;
+                            state.gold += 250;
+                            state.hp = state.maxHp;
+                            sfx.sfx('coin');
+                            spawnParticles(tw.secretChest.x + 23, tw.secretChest.y + 12, '#fde047', 24, 220);
+                            showToast(L('✨ Salaisuus löydetty! +250 🪙 ja täydet sydämet!', '✨ Secret found! +250 🪙 and full hearts!'));
+                            updateHUD();
+                        }
+                    };
+                }
+                if (tw.altar && !tw.altar.used && rectOverlap(p, tw.altar)) {
+                    return { label: L('⚖️ [E] Käytä Muinaista Alttaria', '⚖️ [E] Use Ancient Altar'), action: () => openTowerAltar(tw.floorNum) };
+                }
+                if (tw.nextDoor && rectOverlap(p, tw.nextDoor)) {
+                    return {
+                        label: L(`⬆️ [E] Nouse tasolle ${tw.floorNum + 1}`, `⬆️ [E] Ascend to Floor ${tw.floorNum + 1}`),
+                        action: () => { state.towerFloor++; enterScene('tower'); }
+                    };
+                }
+            }
+            return null;
+        }
+
+        function handleInteract() {
+            const act = getCurrentInteractable();
+            if (act && act.action) act.action();
+        }
+
+        // =========================================================================
+        // 10. FYSIIKKA & PÄIVITYSSILMUKKA
+        // =========================================================================
+        function resolvePlatformer(dt, worldW, solids, ladders, groundOnlyY) {
+            const p = state.player;
+            const moveSpeed = state.owned.boots ? 310 : 255;
+            const left = keys['ArrowLeft'] || keys['KeyA'];
+            const right = keys['ArrowRight'] || keys['KeyD'];
+            const up = keys['ArrowUp'] || keys['KeyW'];
+            const down = keys['ArrowDown'] || keys['KeyS'];
+
+            // Pelaaja liikkuu VAIN kun nappi on pohjassa (ei ikuisen liikkumisen bugia)
+            if (left && !right) { p.vx = -moveSpeed; p.facing = -1; p.anim += dt * 10; }
+            else if (right && !left) { p.vx = moveSpeed; p.facing = 1; p.anim += dt * 10; }
+            else { p.vx = 0; }
+
+            // Tikkaat (Pyramidi)
+            let touchingLadder = null;
+            if (ladders) {
+                for (const l of ladders) {
+                    const cx = p.x + p.w / 2;
+                    if (cx >= l.x - 8 && cx <= l.x + l.w + 8 && p.y + p.h >= l.y && p.y <= l.y + l.h) {
+                        touchingLadder = l;
+                        break;
+                    }
+                }
+            }
+
+            if (touchingLadder && (up || down)) {
+                p.onLadder = true;
+                p.vy = 0;
+            }
+            if (!touchingLadder) p.onLadder = false;
+
+            if (p.onLadder) {
+                if (up) p.vy = -210;
+                else if (down) p.vy = 210;
+                else p.vy = 0;
+            } else {
+                p.vy = Math.min(820, p.vy + 1450 * dt);
+            }
+
+            // X-liike & törmäys
+            p.x += p.vx * dt;
+            if (p.x < 0) p.x = 0;
+            if (p.x + p.w > worldW) p.x = worldW - p.w;
+            if (solids) {
+                for (const s of solids) {
+                    if (rectOverlap(p, s)) {
+                        if (p.vx > 0) p.x = s.x - p.w;
+                        else if (p.vx < 0) p.x = s.x + s.w;
+                    }
+                }
+            }
+
+            // Y-liike & törmäys
+            p.y += p.vy * dt;
+            p.onGround = false;
+            if (groundOnlyY !== null && groundOnlyY !== undefined) {
+                if (p.y + p.h >= groundOnlyY) {
+                    p.y = groundOnlyY - p.h;
+                    p.vy = 0;
+                    p.onGround = true;
+                }
+            } else if (solids) {
+                for (const s of solids) {
+                    if (rectOverlap(p, s)) {
+                        if (p.vy > 0) {
+                            p.y = s.y - p.h;
+                            p.vy = 0;
+                            p.onGround = true;
+                        } else if (p.vy < 0 && !p.onLadder) {
+                            p.y = s.y + s.h;
+                            p.vy = 0;
+                        }
+                    }
+                }
+            }
+        }
+
+        function isLabWalkable(lab, col, row) {
+            if (row < 0 || row >= lab.rows || col < 0 || col >= lab.cols) return false;
+            return lab.layout[row][col] !== '1';
+        }
+
+        function findNextLabStep(lab, sx, sy, tx, ty) {
+            const q = [[sx, sy, null]];
+            const vis = new Set([`${sx},${sy}`]);
+            const dirs = [[1,0],[-1,0],[0,1],[0,-1]];
+            while (q.length) {
+                const [cx, cy, first] = q.shift();
+                if (cx === tx && cy === ty) return first || [cx, cy];
+                for (const [dx, dy] of dirs) {
+                    const nx = cx + dx, ny = cy + dy, k = `${nx},${ny}`;
+                    if (!vis.has(k) && isLabWalkable(lab, nx, ny)) {
+                        vis.add(k);
+                        q.push([nx, ny, first || [nx, ny]]);
+                    }
+                }
+            }
+            return [sx, sy];
+        }
+
+        function update(dt) {
+            state.time += dt;
+            if (state.shake > 0) state.shake = Math.max(0, state.shake - dt * 28);
+            if (state.flash > 0) state.flash = Math.max(0, state.flash - dt * 1.4);
+            if (state.player.invuln > 0) state.player.invuln = Math.max(0, state.player.invuln - dt);
+
+            // Partikkelit & kelluvat tekstit
+            for (let i = state.particles.length - 1; i >= 0; i--) {
+                const pt = state.particles[i];
+                pt.x += pt.vx * dt; pt.y += pt.vy * dt; pt.vy += 320 * dt;
+                pt.life -= dt;
+                if (pt.life <= 0) state.particles.splice(i, 1);
+            }
+            for (let i = state.floatTexts.length - 1; i >= 0; i--) {
+                const ft = state.floatTexts[i];
+                ft.y -= 38 * dt; ft.life -= dt;
+                if (ft.life <= 0) state.floatTexts.splice(i, 1);
+            }
+
+            if (state.activeModal) return;
+
+            const p = state.player;
+            let worldW = 2900, worldH = 720;
+
+            if (state.scene === 'village') {
+                worldW = 2950;
+                resolvePlatformer(dt, worldW, null, null, 550);
+            } else if (state.scene === 'minos') {
+                worldW = 1300;
+                resolvePlatformer(dt, worldW, null, null, 550);
+            } else if (state.scene === 'aztec') {
+                worldW = 1750;
+                resolvePlatformer(dt, worldW, null, null, 550);
+            } else if (state.scene === 'pyramid') {
+                const pyr = state.pyramid;
+                worldW = pyr.W; worldH = pyr.H;
+                const activeSolids = [...pyr.solids];
+                for (const d of pyr.doors) {
+                    if (!state.pyramidDoors[d.id]) activeSolids.push(d);
+                }
+                resolvePlatformer(dt, worldW, activeSolids, pyr.ladders, null);
+
+                for (const sp of pyr.spikes) if (rectOverlap(p, sp)) damagePlayer(1, 'Piikkiansa');
+                for (const pen of pyr.pendulums) {
+                    pen.angle = Math.sin(state.time * pen.speed) * 1.05;
+                    const bx = pen.cx + Math.sin(pen.angle) * pen.len;
+                    const by = pen.cy + Math.cos(pen.angle) * pen.len;
+                    if (Math.hypot(p.x + 15 - bx, p.y + 24 - by) < 30) damagePlayer(1, 'Heiluriterä');
+                }
+                for (const t of pyr.treasures) {
+                    if (!t.collected && rectOverlap(p, { x: t.x, y: t.y, w: 30, h: 30 })) collectTreasure(t);
+                }
+                // Muumio-pomo 4. kerroksessa
+                const m = pyr.mummy;
+                m.x += m.dir * m.speed * dt;
+                if (m.x < m.minX) m.dir = 1;
+                if (m.x > m.maxX) m.dir = -1;
+                if (rectOverlap(p, m)) damagePlayer(1, 'Faaraon Muumio');
+                if (p.y < 290) {
+                    m.shootTimer -= dt;
+                    if (m.shootTimer <= 0) {
+                        m.shootTimer = 2.0;
+                        const dir = p.x < m.x ? -1 : 1;
+                        m.orbs.push({ x: m.x + 18, y: m.y + 26, vx: dir * 240, life: 3.5 });
+                    }
+                }
+                for (let i = m.orbs.length - 1; i >= 0; i--) {
+                    const o = m.orbs[i];
+                    o.x += o.vx * dt; o.life -= dt;
+                    if (Math.hypot(p.x + 15 - o.x, p.y + 24 - o.y) < 22) { damagePlayer(1, 'Muumion kirous'); m.orbs.splice(i, 1); }
+                    else if (o.life <= 0) m.orbs.splice(i, 1);
+                }
+            } else if (state.scene === 'labyrinth') {
+                // PAC-MAN-TYYLINEN YLHÄÄLTÄ PÄIN KUVATTU LABYRINTTI
+                const lab = state.labyrinth;
+                worldW = lab.W; worldH = lab.H;
+                const sp = state.owned.boots ? 225 : 185;
+                let dx = 0, dy = 0;
+                if (keys['ArrowLeft'] || keys['KeyA']) dx -= 1;
+                if (keys['ArrowRight'] || keys['KeyD']) dx += 1;
+                if (keys['ArrowUp'] || keys['KeyW']) dy -= 1;
+                if (keys['ArrowDown'] || keys['KeyS']) dy += 1;
+                if (dx && dy) { dx *= 0.707; dy *= 0.707; }
+
+                const box = { w: 28, h: 28 };
+                const canMove = (nx, ny) => {
+                    const pts = [[nx, ny], [nx + box.w, ny], [nx, ny + box.h], [nx + box.w, ny + box.h]];
+                    for (const [px, py] of pts) {
+                        const c = Math.floor(px / lab.TILE), r = Math.floor(py / lab.TILE);
+                        if (!isLabWalkable(lab, c, r)) return false;
+                    }
+                    return true;
+                };
+                if (dx && canMove(p.x + dx * sp * dt, p.y)) p.x += dx * sp * dt;
+                if (dy && canMove(p.x, p.y + dy * sp * dt)) p.y += dy * sp * dt;
+
+                // Poistumisportti (vasen reuna '2')
+                if (p.x < lab.TILE * 0.7 && Math.abs(p.y - 5.5 * lab.TILE) < lab.TILE) {
+                    if (lab.chaseActive) { sfx.sfx('victory'); showToast(L('🎉 Pakenit Minotauruksen labyrintista!', "🎉 You escaped the Minotaur's Labyrinth!")); }
+                    enterScene('minos', 960, 500);
+                    return;
+                }
+
+                // Aarteet
+                for (const t of lab.treasures) {
+                    if (!t.collected && Math.hypot(p.x + 14 - t.x, p.y + 14 - t.y) < 28) {
+                        if (collectTreasure(t) && t.isMega) {
+                            lab.chaseActive = true;
+                            state.shake = 18;
+                            sfx.sfx('roar');
+                            showToast(L('🐂 MINOTAURUS RAIVOSTUI! Katto sortuu — JUOKSE VASEN ULOS-PORTTI!', '🐂 MINOTAUR ENRAGED! Ceiling collapsing — RUN TO THE LEFT EXIT!'));
+                        }
+                    }
+                }
+
+                // Minotauruksen älykäs jahti
+                const mino = lab.minotaur;
+                const mSpeed = lab.chaseActive ? 168 : 118;
+                const distT = Math.hypot(mino.targetX - mino.x, mino.targetY - mino.y);
+                if (distT < 6) {
+                    const mc = Math.floor(mino.x / lab.TILE), mr = Math.floor(mino.y / lab.TILE);
+                    const pc = Math.floor((p.x + 14) / lab.TILE), pr = Math.floor((p.y + 14) / lab.TILE);
+                    const [nc, nr] = findNextLabStep(lab, mc, mr, pc, pr);
+                    mino.targetX = (nc + 0.5) * lab.TILE;
+                    mino.targetY = (nr + 0.5) * lab.TILE;
+                } else {
+                    const ang = Math.atan2(mino.targetY - mino.y, mino.targetX - mino.x);
+                    mino.x += Math.cos(ang) * mSpeed * dt;
+                    mino.y += Math.sin(ang) * mSpeed * dt;
+                }
+                if (Math.hypot(p.x + 14 - mino.x, p.y + 14 - mino.y) < 30) damagePlayer(2, 'Minotaurus');
+
+                // Sortuvat kivet jahdin aikana
+                if (lab.chaseActive) {
+                    state.shake = Math.max(state.shake, 3);
+                    lab.rockTimer -= dt;
+                    if (lab.rockTimer <= 0) {
+                        lab.rockTimer = 0.65;
+                        lab.fallingRocks.push({ x: p.x + (Math.random() - 0.5) * 260, y: p.y + (Math.random() - 0.5) * 200, timer: 1.0 });
+                    }
+                    for (let i = lab.fallingRocks.length - 1; i >= 0; i--) {
+                        const r = lab.fallingRocks[i];
+                        r.timer -= dt;
+                        if (r.timer <= 0) {
+                            if (Math.hypot(p.x + 14 - r.x, p.y + 14 - r.y) < 32) damagePlayer(1, 'Sortuva kivi');
+                            spawnParticles(r.x, r.y, '#a8a29e', 10, 120);
+                            lab.fallingRocks.splice(i, 1);
+                        }
+                    }
+                }
+            } else if (state.scene === 'aztecDungeon') {
+                const az = state.aztecDungeon;
+                worldW = az.W; worldH = az.H;
+                resolvePlatformer(dt, worldW, az.solids, null, null);
+                for (const l of az.lava) if (rectOverlap(p, l)) damagePlayer(2, 'Laava');
+                for (const sp of az.spikes) if (rectOverlap(p, sp)) damagePlayer(1, 'Piikkiansa');
+                for (const t of az.treasures) {
+                    if (!t.collected && rectOverlap(p, { x: t.x, y: t.y, w: 34, h: 34 })) {
+                        if (collectTreasure(t) && t.isBossGem) {
+                            az.chaseActive = true;
+                            az.quetzal.active = true;
+                            state.shake = 18;
+                            sfx.sfx('roar');
+                            showToast(L('🐍 QUETZALCOATL HERÄSI! Pakene vasemmalle portille!', '🐍 QUETZALCOATL AWAKENED! Run to the left exit!'));
+                        }
+                    }
+                }
+                if (az.quetzal.active) {
+                    state.shake = Math.max(state.shake, 4);
+                    const q = az.quetzal;
+                    const ang = Math.atan2((p.y + 20) - q.y, (p.x + 15) - q.x);
+                    q.x += Math.cos(ang) * q.speed * dt;
+                    q.y += Math.sin(ang) * q.speed * dt + Math.sin(state.time * 9) * 1.8;
+                    q.segments[0].x = q.x; q.segments[0].y = q.y;
+                    for (let i = 1; i < q.segments.length; i++) {
+                        const prev = q.segments[i - 1], cur = q.segments[i];
+                        const a = Math.atan2(prev.y - cur.y, prev.x - cur.x);
+                        cur.x = prev.x - Math.cos(a) * 22;
+                        cur.y = prev.y - Math.sin(a) * 22;
+                    }
+                    if (Math.hypot(p.x + 15 - q.x, p.y + 24 - q.y) < 38) damagePlayer(1, 'Quetzalcoatl');
+                    az.rockTimer -= dt;
+                    if (az.rockTimer <= 0) {
+                        az.rockTimer = 0.7;
+                        az.fallingRocks.push({ x: p.x + (Math.random() - 0.5) * 420, y: 40, vy: 280 });
+                    }
+                    for (let i = az.fallingRocks.length - 1; i >= 0; i--) {
+                        const r = az.fallingRocks[i];
+                        r.y += r.vy * dt;
+                        if (Math.hypot(p.x + 15 - r.x, p.y + 24 - r.y) < 26) { damagePlayer(1, 'Sortuva lohkare'); az.fallingRocks.splice(i, 1); }
+                        else if (r.y > az.groundY) az.fallingRocks.splice(i, 1);
+                    }
+                }
+            } else if (state.scene === 'dragonCave') {
+                const dc = state.dragonCave;
+                worldW = dc.W; worldH = dc.H;
+                resolvePlatformer(dt, worldW, dc.solids, null, null);
+                for (const l of dc.lava) if (rectOverlap(p, l)) damagePlayer(2, 'Laava');
+                for (const sp of dc.spikes) if (rectOverlap(p, sp)) damagePlayer(1, 'Piikkiansa');
+                if (dc.dragon.active) {
+                    state.shake = Math.max(state.shake, 5);
+                    const dr = dc.dragon;
+                    dr.x += Math.min(dr.speed * dt, Math.max(-120 * dt, (p.x - 160 - dr.x) * 1.4 * dt + dr.speed * 0.55 * dt));
+                    dr.y = 350 + Math.sin(state.time * 4.5) * 55;
+                    dr.fireTimer -= dt;
+                    if (dr.fireTimer <= 0) {
+                        dr.fireTimer = 1.15;
+                        const a = Math.atan2((p.y + 20) - dr.y, (p.x + 15) - (dr.x + 70));
+                        dr.fireballs.push({ x: dr.x + 70, y: dr.y, vx: Math.cos(a) * 340, vy: Math.sin(a) * 340, life: 3.0 });
+                    }
+                    for (let i = dr.fireballs.length - 1; i >= 0; i--) {
+                        const f = dr.fireballs[i];
+                        f.x += f.vx * dt; f.y += f.vy * dt; f.life -= dt;
+                        if (Math.hypot(p.x + 15 - f.x, p.y + 24 - f.y) < 24) { damagePlayer(1, 'Lohikäärmeen tuli'); dr.fireballs.splice(i, 1); }
+                        else if (f.life <= 0) dr.fireballs.splice(i, 1);
+                    }
+                    if (Math.hypot(p.x + 15 - dr.x, p.y + 24 - dr.y) < 62) damagePlayer(2, 'Lohikäärme');
+                    dc.rockTimer -= dt;
+                    if (dc.rockTimer <= 0) {
+                        dc.rockTimer = 0.55;
+                        dc.fallingRocks.push({ x: p.x + 180 + (Math.random() - 0.5) * 350, y: 40, vy: 320 });
+                    }
+                    for (let i = dc.fallingRocks.length - 1; i >= 0; i--) {
+                        const r = dc.fallingRocks[i];
+                        r.y += r.vy * dt;
+                        if (Math.hypot(p.x + 15 - r.x, p.y + 24 - r.y) < 26) { damagePlayer(1, 'Putoava kivi'); dc.fallingRocks.splice(i, 1); }
+                        else if (r.y > dc.groundY) dc.fallingRocks.splice(i, 1);
+                    }
+                }
+            } else if (state.scene === 'tower') {
+                const tw = state.tower;
+                worldW = tw.W; worldH = tw.H;
+                resolvePlatformer(dt, worldW, tw.solids, null, null);
+                for (const sp of tw.spikes) if (rectOverlap(p, sp)) damagePlayer(1, 'Tornin piikkiansa');
+                for (const t of tw.treasures) {
+                    if (!t.collected && rectOverlap(p, { x: t.x, y: t.y, w: 34, h: 34 })) collectTreasure(t);
+                }
+                if (tw.boss) {
+                    const b = tw.boss;
+                    b.x += b.dir * b.speed * dt;
+                    if (b.x < 220) b.dir = 1;
+                    if (b.x > 1020) b.dir = -1;
+                    if (rectOverlap(p, b)) damagePlayer(1, b.name);
+                    b.shootTimer -= dt;
+                    if (b.shootTimer <= 0) {
+                        b.shootTimer = 1.6;
+                        const a = Math.atan2((p.y + 20) - (b.y + 30), (p.x + 15) - (b.x + 25));
+                        b.orbs.push({ x: b.x + 25, y: b.y + 30, vx: Math.cos(a) * 270, vy: Math.sin(a) * 270, life: 3.0 });
+                    }
+                    for (let i = b.orbs.length - 1; i >= 0; i--) {
+                        const o = b.orbs[i];
+                        o.x += o.vx * dt; o.y += o.vy * dt; o.life -= dt;
+                        if (Math.hypot(p.x + 15 - o.x, p.y + 24 - o.y) < 22) { damagePlayer(1, b.name); b.orbs.splice(i, 1); }
+                        else if (o.life <= 0) b.orbs.splice(i, 1);
+                    }
+                }
+            }
+
+            // Kamera seuraa pelaajaa sulavasti
+            const targetCamX = Math.max(0, Math.min(worldW - viewW, p.x + p.w / 2 - viewW / 2));
+            const targetCamY = Math.max(0, Math.min(Math.max(0, worldH - viewH), p.y + p.h / 2 - viewH * 0.56));
+            state.camX += (targetCamX - state.camX) * Math.min(1, dt * 8);
+            state.camY += (targetCamY - state.camY) * Math.min(1, dt * 8);
+
+            // Päivitä toimintokehote
+            const banner = document.getElementById('interactBanner');
+            const act = getCurrentInteractable();
+            if (act) {
+                banner.textContent = act.label;
+                banner.classList.add('visible');
+            } else {
+                banner.classList.remove('visible');
+            }
+        }
+
+        // =========================================================================
+        // 11. 4K-GRAFIIKKAPIIRTO (YLHÄLLÄ TÄHDET, VALONSÄTEET, HIEROGLYFIT, POMOT)
+        // =========================================================================
+        function drawPalmTree(x, groundY, scale = 1) {
+            ctx.save();
+            ctx.translate(x, groundY);
+            ctx.scale(scale, scale);
+            ctx.strokeStyle = '#6b4226';
+            ctx.lineWidth = 14;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(0, 0);
+            ctx.quadraticCurveTo(18, -75, 8, -145);
+            ctx.stroke();
+            const fronds = [-2.4, -1.7, -0.9, -0.2, 0.5, 1.1];
+            ctx.fillStyle = '#15803d';
+            for (const a of fronds) {
+                ctx.save();
+                ctx.translate(8, -145);
+                ctx.rotate(a + Math.sin(state.time * 1.6 + x) * 0.05);
+                ctx.beginPath();
+                ctx.moveTo(0, 0);
+                ctx.quadraticCurveTo(32, -16, 68, 6);
+                ctx.quadraticCurveTo(32, 6, 0, 0);
+                ctx.fill();
+                ctx.restore();
+            }
+            ctx.restore();
+        }
+
+        function drawPlayer(topDown = false) {
+            const p = state.player;
+            ctx.save();
+            const cx = p.x + (topDown ? 14 : p.w / 2);
+            const cy = p.y + (topDown ? 14 : p.h / 2);
+
+            // God Mode -sädekehä
+            if (state.godMode) {
+                const g = ctx.createRadialGradient(cx, cy, 6, cx, cy, 44);
+                g.addColorStop(0, 'rgba(254, 240, 138, 0.75)');
+                g.addColorStop(1, 'rgba(250, 204, 21, 0)');
+                ctx.fillStyle = g;
+                ctx.beginPath(); ctx.arc(cx, cy, 44, 0, Math.PI * 2); ctx.fill();
+            }
+
+            if (p.invuln > 0 && Math.floor(state.time * 18) % 2 === 0) ctx.globalAlpha = 0.45;
+
+            if (topDown) {
+                ctx.fillStyle = '#92400e';
+                ctx.beginPath(); ctx.arc(cx, cy, 14, 0, Math.PI * 2); ctx.fill();
+                ctx.fillStyle = '#fde68a';
+                ctx.beginPath(); ctx.arc(cx, cy, 8, 0, Math.PI * 2); ctx.fill();
+                ctx.strokeStyle = '#fbbf24'; ctx.lineWidth = 2; ctx.stroke();
+            } else {
+                const step = p.vx !== 0 ? Math.sin(p.anim) * 5 : 0;
+                // Jalat
+                ctx.strokeStyle = '#451a03'; ctx.lineWidth = 5; ctx.lineCap = 'round';
+                ctx.beginPath(); ctx.moveTo(cx - 4, p.y + 34); ctx.lineTo(cx - 6 - step, p.y + 47); ctx.stroke();
+                ctx.beginPath(); ctx.moveTo(cx + 4, p.y + 34); ctx.lineTo(cx + 6 + step, p.y + 47); ctx.stroke();
+                // Punainen huivi
+                ctx.fillStyle = '#dc2626';
+                ctx.beginPath();
+                ctx.moveTo(cx - p.facing * 8, p.y + 18);
+                ctx.lineTo(cx - p.facing * 24, p.y + 24 + Math.sin(state.time * 10) * 3);
+                ctx.lineTo(cx - p.facing * 8, p.y + 28);
+                ctx.fill();
+                // Vartalo & reppu
+                ctx.fillStyle = '#78350f';
+                ctx.fillRect(cx - p.facing * 14, p.y + 18, 9, 16);
+                ctx.fillStyle = '#fef3c7';
+                ctx.beginPath(); ctx.roundRect(cx - 10, p.y + 16, 20, 20, 6); ctx.fill();
+                // Pää & seikkailijahattu
+                ctx.fillStyle = '#fed7aa';
+                ctx.beginPath(); ctx.arc(cx, p.y + 10, 9, 0, Math.PI * 2); ctx.fill();
+                ctx.fillStyle = '#1c1917';
+                ctx.beginPath(); ctx.arc(cx + p.facing * 3, p.y + 9, 1.8, 0, Math.PI * 2); ctx.fill();
+                ctx.fillStyle = '#78350f';
+                ctx.fillRect(cx - 14, p.y + 2, 28, 4);
+                ctx.fillRect(cx - 9, p.y - 5, 18, 8);
+            }
+            ctx.restore();
+        }
+
+        function drawTreasureIcon(x, y, kind, size = 18) {
+            const info = TREASURE_CATALOG[kind] || TREASURE_CATALOG.scarab;
+            const bob = Math.sin(state.time * 4 + x) * 4;
+            ctx.save();
+            const g = ctx.createRadialGradient(x, y + bob, 2, x, y + bob, size * 1.7);
+            g.addColorStop(0, info.color + 'aa');
+            g.addColorStop(1, 'rgba(0,0,0,0)');
+            ctx.fillStyle = g;
+            ctx.beginPath(); ctx.arc(x, y + bob, size * 1.7, 0, Math.PI * 2); ctx.fill();
+            ctx.font = `${size * 1.3}px serif`;
+            ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.fillText(info.icon, x, y + bob);
+            ctx.restore();
+        }
+
+        function drawQuetzalcoatl(q) {
+            if (!q.active) return;
+            ctx.save();
+            // Runkosegmentit + sulat + asteekkiriimut
+            for (let i = q.segments.length - 1; i >= 1; i--) {
+                const seg = q.segments[i];
+                const r = Math.max(8, 22 - i * 0.85);
+                // Sulkasiivet etusegmenteissä
+                if (i === 3 || i === 5) {
+                    const flap = Math.sin(state.time * 16 + i) * 18;
+                    ctx.fillStyle = 'rgba(16, 185, 129, 0.85)';
+                    ctx.beginPath();
+                    ctx.moveTo(seg.x, seg.y);
+                    ctx.quadraticCurveTo(seg.x + 20, seg.y - 48 + flap, seg.x + 54, seg.y - 26 + flap);
+                    ctx.quadraticCurveTo(seg.x + 18, seg.y - 8, seg.x, seg.y);
+                    ctx.fill();
+                }
+                // Selkäpiikki
+                ctx.fillStyle = '#fbbf24';
+                ctx.beginPath();
+                ctx.moveTo(seg.x - 4, seg.y - r);
+                ctx.lineTo(seg.x, seg.y - r - 11);
+                ctx.lineTo(seg.x + 4, seg.y - r);
+                ctx.fill();
+                // Suomurunko
+                const sg = ctx.createRadialGradient(seg.x - 4, seg.y - 4, 2, seg.x, seg.y, r);
+                sg.addColorStop(0, '#34d399');
+                sg.addColorStop(0.65, '#047857');
+                sg.addColorStop(1, '#064e3b');
+                ctx.fillStyle = sg;
+                ctx.beginPath(); ctx.arc(seg.x, seg.y, r, 0, Math.PI * 2); ctx.fill();
+                ctx.strokeStyle = '#fde047'; ctx.lineWidth = 1.5; ctx.stroke();
+            }
+
+            // Uudistettu hurja lohikäärmekäärmeen pää
+            const headAngle = Math.atan2((state.player.y + 20) - q.y, (state.player.x + 15) - q.x);
+            ctx.translate(q.x, q.y);
+            ctx.rotate(headAngle);
+
+            // Sulkakruunu pään takana
+            const plumeColors = ['#ef4444', '#fbbf24', '#10b981', '#06b6d4'];
+            for (let k = 0; k < 4; k++) {
+                ctx.fillStyle = plumeColors[k];
+                ctx.beginPath();
+                ctx.ellipse(-16, -16 + k * 10, 18, 5, -0.3 + k * 0.2, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            // Lepattava haarautunut kieli
+            const tongueLen = 22 + Math.sin(state.time * 22) * 8;
+            ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(22, 2); ctx.lineTo(22 + tongueLen, 2);
+            ctx.lineTo(28 + tongueLen, -4);
+            ctx.moveTo(22 + tongueLen, 2); ctx.lineTo(28 + tongueLen, 8);
+            ctx.stroke();
+
+            // Pään muoto
+            ctx.fillStyle = '#059669';
+            ctx.beginPath();
+            ctx.moveTo(30, 0); ctx.lineTo(4, -18); ctx.lineTo(-18, -12);
+            ctx.lineTo(-18, 12); ctx.lineTo(4, 18); ctx.closePath();
+            ctx.fill();
+            ctx.strokeStyle = '#fde047'; ctx.lineWidth = 2.5; ctx.stroke();
+
+            // Hehkuva kultasilmä & hampaat
+            ctx.fillStyle = '#fef08a';
+            ctx.beginPath(); ctx.arc(8, -6, 4.5, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#b91c1c';
+            ctx.beginPath(); ctx.arc(9, -6, 2, 0, Math.PI * 2); ctx.fill();
+            ctx.restore();
+        }
+
+        function drawVillage() {
+            // Auringonlaskun taivas & tähdet
+            const sky = ctx.createLinearGradient(0, 0, 0, viewH);
+            sky.addColorStop(0, '#1e1b4b');
+            sky.addColorStop(0.42, '#7c2d12');
+            sky.addColorStop(0.75, '#ea580c');
+            sky.addColorStop(1, '#fbbf24');
+            ctx.fillStyle = sky;
+            ctx.fillRect(0, 0, viewW, viewH);
+
+            // Kimaltelevat tähdet
+            for (let i = 0; i < 45; i++) {
+                const sx = (i * 197) % viewW;
+                const sy = (i * 83) % (viewH * 0.35);
+                ctx.fillStyle = `rgba(254, 249, 195, ${0.35 + 0.5 * Math.sin(state.time * 2 + i)})`;
+                ctx.fillRect(sx, sy, 2, 2);
+            }
+
+            // Kultainen aurinko
+            const sunX = viewW * 0.72 - state.camX * 0.08;
+            const sunY = viewH * 0.28;
+            const sg = ctx.createRadialGradient(sunX, sunY, 10, sunX, sunY, 140);
+            sg.addColorStop(0, '#fef9c3');
+            sg.addColorStop(0.35, 'rgba(251, 191, 36, 0.75)');
+            sg.addColorStop(1, 'rgba(251, 191, 36, 0)');
+            ctx.fillStyle = sg;
+            ctx.beginPath(); ctx.arc(sunX, sunY, 140, 0, Math.PI * 2); ctx.fill();
+
+            ctx.save();
+            ctx.translate(-state.camX, -state.camY);
+
+            // Kaukaiset dyynit
+            ctx.fillStyle = '#b45309';
+            ctx.beginPath(); ctx.moveTo(0, 550);
+            for (let x = 0; x <= 3000; x += 200) ctx.quadraticCurveTo(x + 100, 460 + Math.sin(x) * 30, x + 200, 550);
+            ctx.lineTo(3000, 900); ctx.lineTo(0, 900); ctx.fill();
+
+            // Hiekkamaa & kimalteleva Niili
+            const ground = ctx.createLinearGradient(0, 550, 0, 740);
+            ground.addColorStop(0, '#d97706');
+            ground.addColorStop(1, '#78350f');
+            ctx.fillStyle = ground;
+            ctx.fillRect(0, 550, 3000, 300);
+
+            const nile = ctx.createLinearGradient(0, 550, 0, 620);
+            nile.addColorStop(0, '#0284c7');
+            nile.addColorStop(1, '#0c4a6e');
+            ctx.fillStyle = nile;
+            ctx.fillRect(0, 550, 220, 120);
+
+            // Satamalaituri & purjevene
+            ctx.fillStyle = '#78350f'; ctx.fillRect(90, 536, 130, 16);
+            ctx.fillStyle = '#92400e';
+            ctx.beginPath(); ctx.moveTo(40, 540); ctx.lineTo(135, 540); ctx.lineTo(118, 560); ctx.lineTo(55, 560); ctx.fill();
+            ctx.fillStyle = '#fef3c7';
+            ctx.beginPath(); ctx.moveTo(88, 540); ctx.lineTo(88, 455); ctx.lineTo(138, 520); ctx.fill();
+
+            // Palmut
+            drawPalmTree(310, 550, 1.0);
+            drawPalmTree(820, 550, 0.9);
+            drawPalmTree(1820, 550, 1.05);
+
+            // Basaari (Kauppias Tariq)
+            ctx.fillStyle = '#9a3412'; ctx.fillRect(470, 440, 180, 110);
+            ctx.fillStyle = '#b91c1c';
+            for (let i = 0; i < 6; i++) {
+                ctx.fillStyle = i % 2 === 0 ? '#dc2626' : '#fef3c7';
+                ctx.fillRect(460 + i * 33, 420, 33, 28);
+            }
+            ctx.fillStyle = '#fde68a'; ctx.font = 'bold 14px Cinzel'; ctx.textAlign = 'center';
+            ctx.fillText(L('🕌 BASAARI', '🕌 BAZAAR'), 560, 410);
+
+            // Rakennuspaikka & rakennetut talot
+            ctx.strokeStyle = state.buildSiteUnlocked ? '#34d399' : '#fbbf24';
+            ctx.setLineDash([8, 6]); ctx.lineWidth = 2;
+            ctx.strokeRect(1080, 490, 710, 60);
+            ctx.setLineDash([]);
+            ctx.fillStyle = '#fef3c7'; ctx.font = 'bold 14px Inter';
+            ctx.fillText(
+                state.buildSiteUnlocked ? L('🏗️ RAKENNUSPAIKKA [E]', '🏗️ BUILD SITE [E]') : L('🔒 RAKENNUSPAIKKA', '🔒 BUILD SITE'),
+                1435, 480
+            );
+            BUILDINGS.forEach((b) => {
+                if (!state.buildings[b.id]) return;
+                ctx.fillStyle = b.id === 'palace' ? '#f59e0b' : b.id === 'obelisk' ? '#fbbf24' : '#d6b286';
+                ctx.fillRect(b.x, 550 - b.h, b.w, b.h);
+                ctx.strokeStyle = '#78350f'; ctx.lineWidth = 3;
+                ctx.strokeRect(b.x, 550 - b.h, b.w, b.h);
+                if (b.id === 'palace') {
+                    ctx.fillStyle = '#fde047';
+                    ctx.beginPath(); ctx.arc(b.x + b.w / 2, 550 - b.h, 46, Math.PI, 0); ctx.fill();
+                }
+            });
+
+            // Suuri Pyramidi
+            const pg = ctx.createLinearGradient(1840, 190, 2320, 550);
+            pg.addColorStop(0, '#fcd34d');
+            pg.addColorStop(0.55, '#d97706');
+            pg.addColorStop(1, '#78350f');
+            ctx.fillStyle = pg;
+            ctx.beginPath();
+            ctx.moveTo(2080, 180); ctx.lineTo(1760, 550); ctx.lineTo(2400, 550); ctx.closePath();
+            ctx.fill();
+            // Pyramidin ovi & lukko
+            ctx.fillStyle = '#1c1008';
+            ctx.fillRect(2048, 455, 64, 95);
+            ctx.strokeStyle = '#fbbf24'; ctx.lineWidth = 4;
+            ctx.strokeRect(2048, 455, 64, 95);
+            if (!state.pyramidUnlocked) {
+                ctx.font = '32px serif'; ctx.textAlign = 'center';
+                ctx.fillText('🔒', 2080, 512);
+            }
+
+            // 10-tasoinen Ikuisuuden Torni
+            const tg = ctx.createLinearGradient(2580, 110, 2740, 550);
+            tg.addColorStop(0, '#312e81');
+            tg.addColorStop(0.5, '#4c1d95');
+            tg.addColorStop(1, '#1e1b4b');
+            ctx.fillStyle = tg;
+            ctx.fillRect(2590, 120, 140, 430);
+            ctx.strokeStyle = '#fbbf24'; ctx.lineWidth = 3;
+            ctx.strokeRect(2590, 120, 140, 430);
+            ctx.fillStyle = '#fde047';
+            ctx.beginPath(); ctx.moveTo(2575, 120); ctx.lineTo(2660, 55); ctx.lineTo(2745, 120); ctx.fill();
+            ctx.fillStyle = '#0f0a1a'; ctx.fillRect(2632, 460, 56, 90);
+            ctx.fillStyle = '#fde68a'; ctx.font = 'bold 13px Cinzel'; ctx.textAlign = 'center';
+            ctx.fillText(L('🗼 IKUISUUDEN TORNI', '🗼 TOWER OF ETERNITY'), 2660, 108);
+
+            drawPlayer(false);
+            ctx.restore();
+        }
+
+        function drawPyramid() {
+            const pyr = state.pyramid;
+            ctx.fillStyle = '#140c06';
+            ctx.fillRect(0, 0, viewW, viewH);
+            ctx.save();
+            ctx.translate(-state.camX, -state.camY);
+
+            // Seinätausta & hieroglyfit
+            ctx.fillStyle = '#24160b';
+            ctx.fillRect(0, 0, pyr.W, pyr.H);
+            ctx.fillStyle = 'rgba(251, 191, 36, 0.14)';
+            ctx.font = '28px serif';
+            for (let y = 160; y < 860; y += 210) {
+                for (let x = 140; x < 1200; x += 260) {
+                    ctx.fillText('☥ 𓂀', x, y);
+                }
+            }
+
+            // Seinät ja lattiat
+            for (const s of pyr.solids) {
+                const g = ctx.createLinearGradient(s.x, s.y, s.x, s.y + s.h);
+                g.addColorStop(0, '#b45309');
+                g.addColorStop(1, '#5c2d0c');
+                ctx.fillStyle = g;
+                ctx.fillRect(s.x, s.y, s.w, s.h);
+                ctx.strokeStyle = '#f59e0b44'; ctx.strokeRect(s.x, s.y, s.w, s.h);
+            }
+
+            // Tikkaat
+            for (const l of pyr.ladders) {
+                ctx.fillStyle = '#92400e';
+                ctx.fillRect(l.x, l.y, 7, l.h);
+                ctx.fillRect(l.x + l.w - 7, l.y, 7, l.h);
+                for (let ry = l.y + 12; ry < l.y + l.h; ry += 22) {
+                    ctx.fillStyle = '#d97706';
+                    ctx.fillRect(l.x + 5, ry, l.w - 10, 6);
+                }
+            }
+
+            // Lukitut ovet
+            for (const d of pyr.doors) {
+                if (state.pyramidDoors[d.id]) continue;
+                ctx.fillStyle = d.id === 'gold' ? '#eab308' : '#94a3b8';
+                ctx.fillRect(d.x, d.y, d.w, d.h);
+                ctx.font = '20px serif'; ctx.textAlign = 'center';
+                ctx.fillText('🔒', d.x + d.w / 2, d.y + d.h / 2);
+            }
+
+            // Uloskäynti
+            ctx.fillStyle = '#0ea5e9';
+            ctx.fillRect(pyr.exit.x, pyr.exit.y, pyr.exit.w, pyr.exit.h);
+            ctx.fillStyle = '#fff'; ctx.font = 'bold 12px Inter'; ctx.textAlign = 'center';
+            ctx.fillText(L('ULOS', 'EXIT'), pyr.exit.x + 29, pyr.exit.y - 8);
+
+            // Piikit & heilurit
+            ctx.fillStyle = '#cbd5e1';
+            for (const sp of pyr.spikes) {
+                for (let sx = sp.x; sx < sp.x + sp.w; sx += 14) {
+                    ctx.beginPath(); ctx.moveTo(sx, sp.y + sp.h); ctx.lineTo(sx + 7, sp.y); ctx.lineTo(sx + 14, sp.y + sp.h); ctx.fill();
+                }
+            }
+            for (const pen of pyr.pendulums) {
+                const bx = pen.cx + Math.sin(pen.angle) * pen.len;
+                const by = pen.cy + Math.cos(pen.angle) * pen.len;
+                ctx.strokeStyle = '#fbbf24'; ctx.lineWidth = 4;
+                ctx.beginPath(); ctx.moveTo(pen.cx, pen.cy); ctx.lineTo(bx, by); ctx.stroke();
+                ctx.fillStyle = '#fde047';
+                ctx.beginPath(); ctx.arc(bx, by, 20, 0, Math.PI * 2); ctx.fill();
+            }
+
+            // Aarteet
+            for (const t of pyr.treasures) if (!t.collected) drawTreasureIcon(t.x + 15, t.y + 15, t.kind, 18);
+
+            // Faaraon Muumio -pomo
+            const m = pyr.mummy;
+            ctx.fillStyle = '#e7e5e4';
+            ctx.beginPath(); ctx.roundRect(m.x, m.y, m.w, m.h, 8); ctx.fill();
+            ctx.strokeStyle = '#a8a29e'; ctx.lineWidth = 2;
+            for (let y = m.y + 10; y < m.y + m.h; y += 9) { ctx.beginPath(); ctx.moveTo(m.x, y); ctx.lineTo(m.x + m.w, y); ctx.stroke(); }
+            ctx.fillStyle = '#22c55e';
+            ctx.beginPath(); ctx.arc(m.x + 12, m.y + 16, 3.5, 0, Math.PI * 2); ctx.arc(m.x + 26, m.y + 16, 3.5, 0, Math.PI * 2); ctx.fill();
+            for (const o of m.orbs) {
+                ctx.fillStyle = '#4ade80';
+                ctx.beginPath(); ctx.arc(o.x, o.y, 9, 0, Math.PI * 2); ctx.fill();
+            }
+
+            drawPlayer(false);
+            ctx.restore();
+        }
+
+        function drawMinosIsland() {
+            const sky = ctx.createLinearGradient(0, 0, 0, viewH);
+            sky.addColorStop(0, '#0284c7'); sky.addColorStop(0.65, '#38bdf8'); sky.addColorStop(1, '#bae6fd');
+            ctx.fillStyle = sky; ctx.fillRect(0, 0, viewW, viewH);
+
+            ctx.save(); ctx.translate(-state.camX, -state.camY);
+            ctx.fillStyle = '#0369a1'; ctx.fillRect(0, 550, 260, 200);
+            ctx.fillStyle = '#e5d3b3'; ctx.fillRect(240, 550, 1100, 200);
+
+            // Kreikkalaiset marmoripylväät & labyrintin temppeli
+            ctx.fillStyle = '#f8fafc';
+            for (let x = 830; x <= 1090; x += 65) ctx.fillRect(x, 380, 22, 170);
+            ctx.fillStyle = '#e2e8f0';
+            ctx.beginPath(); ctx.moveTo(800, 380); ctx.lineTo(960, 290); ctx.lineTo(1120, 380); ctx.fill();
+            ctx.fillStyle = '#0f172a'; ctx.fillRect(925, 450, 70, 100);
+            ctx.fillStyle = '#fbbf24'; ctx.font = 'bold 14px Cinzel'; ctx.textAlign = 'center';
+            ctx.fillText(L('🐂 MINOTAURUKSEN LABYRINTTI', "🐂 MINOTAUR'S LABYRINTH"), 960, 280);
+
+            drawPlayer(false);
+            ctx.restore();
+        }
+
+        function drawLabyrinth() {
+            const lab = state.labyrinth;
+            ctx.fillStyle = '#09070a';
+            ctx.fillRect(0, 0, viewW, viewH);
+            ctx.save();
+            const offX = Math.max(0, (viewW - lab.W) / 2);
+            const offY = Math.max(40, (viewH - lab.H) / 2);
+            ctx.translate(offX - (lab.W > viewW ? state.camX : 0), offY - (lab.H > viewH ? state.camY : 0));
+
+            for (let r = 0; r < lab.rows; r++) {
+                for (let c = 0; c < lab.cols; c++) {
+                    const ch = lab.layout[r][c];
+                    const x = c * lab.TILE, y = r * lab.TILE;
+                    if (ch === '1') {
+                        ctx.fillStyle = '#3b2416';
+                        ctx.fillRect(x + 2, y + 2, lab.TILE - 4, lab.TILE - 4);
+                        ctx.strokeStyle = '#d97706'; ctx.lineWidth = 2;
+                        ctx.strokeRect(x + 3, y + 3, lab.TILE - 6, lab.TILE - 6);
+                    } else if (ch === '2') {
+                        ctx.fillStyle = 'rgba(56, 189, 248, 0.35)';
+                        ctx.fillRect(x, y, lab.TILE, lab.TILE);
+                        ctx.fillStyle = '#7dd3fc'; ctx.font = 'bold 12px Inter'; ctx.textAlign = 'center';
+                        ctx.fillText(L('ULOS', 'EXIT'), x + lab.TILE / 2, y + lab.TILE / 2 + 4);
+                    } else {
+                        ctx.fillStyle = '#171210';
+                        ctx.fillRect(x, y, lab.TILE, lab.TILE);
+                    }
+                }
+            }
+
+            for (const t of lab.treasures) if (!t.collected) drawTreasureIcon(t.x, t.y, t.kind, t.isMega ? 24 : 16);
+
+            // Minotaurus
+            const m = lab.minotaur;
+            ctx.fillStyle = lab.chaseActive ? '#dc2626' : '#7f1d1d';
+            ctx.beginPath(); ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2); ctx.fill();
+            ctx.font = '24px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.fillText('🐂', m.x, m.y);
+
+            // Sortuvat kivet
+            for (const r of lab.fallingRocks) {
+                ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 3;
+                ctx.beginPath(); ctx.arc(r.x, r.y, 26 * r.timer + 8, 0, Math.PI * 2); ctx.stroke();
+            }
+
+            drawPlayer(true);
+            ctx.restore();
+        }
+
+        function drawAztecJungle() {
+            const sky = ctx.createLinearGradient(0, 0, 0, viewH);
+            sky.addColorStop(0, '#064e3b'); sky.addColorStop(0.6, '#047857'); sky.addColorStop(1, '#10b981');
+            ctx.fillStyle = sky; ctx.fillRect(0, 0, viewW, viewH);
+
+            ctx.save(); ctx.translate(-state.camX, -state.camY);
+            ctx.fillStyle = '#14532d'; ctx.fillRect(0, 550, 1800, 220);
+            ctx.fillStyle = '#0369a1'; ctx.fillRect(0, 550, 220, 120);
+
+            // Tulikärpäset
+            for (let i = 0; i < 30; i++) {
+                const fx = (i * 97 + Math.sin(state.time + i) * 30) % 1700;
+                const fy = 260 + (i * 37) % 260;
+                ctx.fillStyle = `rgba(167, 243, 208, ${0.4 + 0.5 * Math.sin(state.time * 4 + i)})`;
+                ctx.beginPath(); ctx.arc(fx, fy, 3, 0, Math.PI * 2); ctx.fill();
+            }
+
+            drawPalmTree(420, 550, 1.15);
+            drawPalmTree(710, 550, 1.0);
+
+            // SALAINEN OVI (lähellä temppeliä, ei temppelin sisällä!)
+            ctx.fillStyle = '#3b0764';
+            ctx.fillRect(928, 456, 64, 94);
+            ctx.strokeStyle = '#c084fc'; ctx.lineWidth = 3;
+            ctx.strokeRect(928, 456, 64, 94);
+            ctx.fillStyle = '#e9d5ff'; ctx.font = 'bold 12px Inter'; ctx.textAlign = 'center';
+            ctx.fillText(L('🔮 SALAINEN OVI', '🔮 SECRET DOOR'), 960, 444);
+
+            // Asteekkien porrastemppeli
+            ctx.fillStyle = '#57534e';
+            ctx.fillRect(1230, 470, 380, 80);
+            ctx.fillRect(1280, 390, 280, 80);
+            ctx.fillRect(1335, 315, 170, 75);
+            ctx.fillStyle = '#0c0a09'; ctx.fillRect(1386, 450, 68, 100);
+            ctx.fillStyle = '#6ee7b7'; ctx.font = 'bold 14px Cinzel'; ctx.textAlign = 'center';
+            ctx.fillText(L('🐍 ASTEEKKIEN TEMPPELI', '🐍 AZTEC TEMPLE'), 1420, 302);
+
+            drawPlayer(false);
+            ctx.restore();
+        }
+
+        function drawAztecDungeon() {
+            const az = state.aztecDungeon;
+            ctx.fillStyle = '#091811'; ctx.fillRect(0, 0, viewW, viewH);
+            ctx.save(); ctx.translate(-state.camX, -state.camY);
+
+            for (const s of az.solids) {
+                const g = ctx.createLinearGradient(s.x, s.y, s.x, s.y + s.h);
+                g.addColorStop(0, '#44403c'); g.addColorStop(1, '#1c1917');
+                ctx.fillStyle = g; ctx.fillRect(s.x, s.y, s.w, s.h);
+                ctx.strokeStyle = '#10b98144'; ctx.strokeRect(s.x, s.y, s.w, s.h);
+            }
+            for (const l of az.lava) {
+                ctx.fillStyle = '#ea580c'; ctx.fillRect(l.x, l.y, l.w, l.h);
+                ctx.fillStyle = '#fde047'; ctx.fillRect(l.x, l.y, l.w, 8);
+            }
+            ctx.fillStyle = '#d6d3d1';
+            for (const sp of az.spikes) {
+                for (let sx = sp.x; sx < sp.x + sp.w; sx += 14) {
+                    ctx.beginPath(); ctx.moveTo(sx, sp.y + sp.h); ctx.lineTo(sx + 7, sp.y); ctx.lineTo(sx + 14, sp.y + sp.h); ctx.fill();
+                }
+            }
+            ctx.fillStyle = '#10b981'; ctx.fillRect(az.exit.x, az.exit.y, az.exit.w, az.exit.h);
+            for (const t of az.treasures) if (!t.collected) drawTreasureIcon(t.x + 17, t.y + 17, t.kind, t.isBossGem ? 24 : 18);
+            for (const r of az.fallingRocks) {
+                ctx.fillStyle = '#78716c'; ctx.beginPath(); ctx.arc(r.x, r.y, 16, 0, Math.PI * 2); ctx.fill();
+            }
+
+            drawQuetzalcoatl(az.quetzal);
+            drawPlayer(false);
+            ctx.restore();
+        }
+
+        function drawDragonCave() {
+            const dc = state.dragonCave;
+            ctx.fillStyle = '#1a0606'; ctx.fillRect(0, 0, viewW, viewH);
+            ctx.save(); ctx.translate(-state.camX, -state.camY);
+
+            for (const s of dc.solids) {
+                ctx.fillStyle = '#2e1616'; ctx.fillRect(s.x, s.y, s.w, s.h);
+                ctx.strokeStyle = '#ef444444'; ctx.strokeRect(s.x, s.y, s.w, s.h);
+            }
+            for (const l of dc.lava) {
+                ctx.fillStyle = '#dc2626'; ctx.fillRect(l.x, l.y, l.w, l.h);
+                ctx.fillStyle = '#fbbf24'; ctx.fillRect(l.x, l.y, l.w, 8);
+            }
+            ctx.fillStyle = '#fca5a5';
+            for (const sp of dc.spikes) {
+                for (let sx = sp.x; sx < sp.x + sp.w; sx += 14) {
+                    ctx.beginPath(); ctx.moveTo(sx, sp.y + sp.h); ctx.lineTo(sx + 7, sp.y); ctx.lineTo(sx + 14, sp.y + sp.h); ctx.fill();
+                }
+            }
+
+            // Murentunut sisäänkäynti tai avoin ovi
+            if (dc.entranceCollapsed) {
+                ctx.fillStyle = '#57534e';
+                ctx.beginPath(); ctx.arc(70, dc.groundY - 20, 48, Math.PI, 0); ctx.fill();
+            } else {
+                ctx.fillStyle = '#7e22ce'; ctx.fillRect(46, dc.groundY - 100, 56, 100);
+            }
+
+            // Säteilevä timantti
+            if (!dc.diamondBroken) {
+                drawTreasureIcon(dc.diamond.x + 27, dc.diamond.y + 34, 'megaDiamond', 30);
+            }
+
+            // 2. Ulko-ovi
+            ctx.fillStyle = '#22c55e'; ctx.fillRect(dc.exit2.x, dc.exit2.y, dc.exit2.w, dc.exit2.h);
+            ctx.fillStyle = '#dcfce7'; ctx.font = 'bold 13px Inter'; ctx.textAlign = 'center';
+            ctx.fillText(L('2. ULKO-OVI', '2ND EXIT'), dc.exit2.x + 36, dc.exit2.y - 10);
+
+            // Lohikäärme & tulipallot
+            if (dc.dragon.active) {
+                const dr = dc.dragon;
+                ctx.font = '86px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+                ctx.fillText('🐉', dr.x, dr.y);
+                for (const f of dr.fireballs) {
+                    ctx.fillStyle = '#f97316'; ctx.beginPath(); ctx.arc(f.x, f.y, 12, 0, Math.PI * 2); ctx.fill();
+                    ctx.fillStyle = '#fef08a'; ctx.beginPath(); ctx.arc(f.x, f.y, 6, 0, Math.PI * 2); ctx.fill();
+                }
+            }
+            for (const r of dc.fallingRocks) {
+                ctx.fillStyle = '#78716c'; ctx.beginPath(); ctx.arc(r.x, r.y, 16, 0, Math.PI * 2); ctx.fill();
+            }
+
+            drawPlayer(false);
+            ctx.restore();
+        }
+
+        function drawTower() {
+            const tw = state.tower;
+            const bg = ctx.createLinearGradient(0, 0, 0, viewH);
+            bg.addColorStop(0, '#1e1b4b'); bg.addColorStop(1, '#312e81');
+            ctx.fillStyle = bg; ctx.fillRect(0, 0, viewW, viewH);
+
+            ctx.save(); ctx.translate(-state.camX, -state.camY);
+            for (const s of tw.solids) {
+                ctx.fillStyle = '#4c1d95'; ctx.fillRect(s.x, s.y, s.w, s.h);
+                ctx.strokeStyle = '#fbbf2466'; ctx.strokeRect(s.x, s.y, s.w, s.h);
+            }
+            ctx.fillStyle = '#cbd5e1';
+            for (const sp of tw.spikes) {
+                for (let sx = sp.x; sx < sp.x + sp.w; sx += 14) {
+                    ctx.beginPath(); ctx.moveTo(sx, sp.y + sp.h); ctx.lineTo(sx + 7, sp.y); ctx.lineTo(sx + 14, sp.y + sp.h); ctx.fill();
+                }
+            }
+            ctx.fillStyle = '#0ea5e9'; ctx.fillRect(tw.exitDoor.x, tw.exitDoor.y, tw.exitDoor.w, tw.exitDoor.h);
+            if (tw.nextDoor) {
+                ctx.fillStyle = '#fbbf24'; ctx.fillRect(tw.nextDoor.x, tw.nextDoor.y, tw.nextDoor.w, tw.nextDoor.h);
+                ctx.fillStyle = '#fef9c3'; ctx.font = 'bold 12px Inter'; ctx.textAlign = 'center';
+                ctx.fillText(L(`TASO ${tw.floorNum + 1} ⬆️`, `FLOOR ${tw.floorNum + 1} ⬆️`), tw.nextDoor.x + 32, tw.nextDoor.y - 10);
+            }
+            if (tw.secretChest) {
+                ctx.font = '36px serif'; ctx.textAlign = 'center';
+                ctx.fillText(tw.secretChest.opened ? '📭' : '🎁', tw.secretChest.x + 23, tw.secretChest.y + 34);
+            }
+            if (tw.altar) {
+                ctx.font = '44px serif'; ctx.textAlign = 'center';
+                ctx.fillText('⚖️', tw.altar.x + 28, tw.altar.y + 42);
+            }
+            for (const t of tw.treasures) if (!t.collected) drawTreasureIcon(t.x + 17, t.y + 17, t.kind, 22);
+            if (tw.boss) {
+                const b = tw.boss;
+                ctx.font = '56px serif'; ctx.textAlign = 'center';
+                ctx.fillText(tw.floorNum === 4 ? '🦂' : tw.floorNum === 7 ? '🐺' : '☀️', b.x + 27, b.y + 44);
+                ctx.fillStyle = '#fde68a'; ctx.font = 'bold 13px Cinzel';
+                ctx.fillText(b.name, b.x + 27, b.y - 10);
+                for (const o of b.orbs) {
+                    ctx.fillStyle = '#f43f5e'; ctx.beginPath(); ctx.arc(o.x, o.y, 10, 0, Math.PI * 2); ctx.fill();
+                }
+            }
+            drawPlayer(false);
+            ctx.restore();
+        }
+
+        function render() {
+            ctx.save();
+            if (state.shake > 0) {
+                ctx.translate((Math.random() - 0.5) * state.shake, (Math.random() - 0.5) * state.shake);
+            }
+
+            if (state.scene === 'village') drawVillage();
+            else if (state.scene === 'pyramid') drawPyramid();
+            else if (state.scene === 'minos') drawMinosIsland();
+            else if (state.scene === 'labyrinth') drawLabyrinth();
+            else if (state.scene === 'aztec') drawAztecJungle();
+            else if (state.scene === 'aztecDungeon') drawAztecDungeon();
+            else if (state.scene === 'dragonCave') drawDragonCave();
+            else if (state.scene === 'tower') drawTower();
+
+            // Partikkelit & kelluvat tekstit
+            ctx.save();
+            if (state.scene !== 'labyrinth') ctx.translate(-state.camX, -state.camY);
+            for (const pt of state.particles) {
+                ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+                ctx.fillStyle = pt.color;
+                ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2); ctx.fill();
+            }
+            ctx.globalAlpha = 1;
+            ctx.font = 'bold 15px Inter'; ctx.textAlign = 'center';
+            for (const ft of state.floatTexts) {
+                ctx.globalAlpha = Math.min(1, ft.life);
+                ctx.fillStyle = ft.color;
+                ctx.fillText(ft.text, ft.x, ft.y);
+            }
+            ctx.restore();
+
+            // Timantin sokaiseva välähdys
+            if (state.flash > 0) {
+                ctx.fillStyle = `rgba(255, 255, 255, ${state.flash})`;
+                ctx.fillRect(0, 0, viewW, viewH);
+            }
+            ctx.restore();
+        }
+
+        // =========================================================================
+        // 12. KÄYNNISTYS
+        // =========================================================================
+        let lastTs = 0;
+        function gameLoop(ts) {
+            const dt = Math.min(0.05, (ts - lastTs) / 1000 || 0.016);
+            lastTs = ts;
+            update(dt);
+            render();
+            requestAnimationFrame(gameLoop);
+        }
+
+        window.onload = function () {
+            resizeCanvas();
+            enterScene('village', 420, 500);
+            updateHUD();
+            requestAnimationFrame(gameLoop);
+        };
+    })();
+    </script>
+</body>
+</html>
